@@ -21,7 +21,7 @@ export default async function StockPage() {
         <h1 className="text-2xl font-bold">Stock</h1>
       </div>
       <Button href="/deliveries" variant="ghost" icon="deliver" full>Record a delivery</Button>
-      <CsvUpload />
+      <CsvUpload emptyShop={desk.items.length === 0} />
       <Glass as="section" blur={false} className="p-4">
         <h2 className="mb-2"><DotLabel>All items (lowest cover first)</DotLabel></h2>
         <table className="w-full text-sm">

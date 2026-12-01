@@ -15,6 +15,7 @@ import { timedFetch } from "@/lib/perf";
 import { rowToItem } from "./rows";
 import { AccessError, SetupError, setupMessage } from "./errors";
 import { splitDuplicates } from "@/lib/csv-dedupe";
+import type { SmartImportPlan, SmartImportResult } from "@/lib/import/types";
 import type { AiForecastRow, BusinessDay, CloseDayResult, Distributor, DistributorInput, Helper, ImportResult, ImportRow, Item, ItemInput, Me, OpenOrder, OrderRecord, SavedForecast, Sale, Store } from "./types";
 
 export async function supabaseServer() {
@@ -280,6 +281,32 @@ export const supabaseStore: Store = {
       if (error) throw new Error(error.message);
     }
     return { saved: fresh.length, duplicates: duplicates.length, errors };
+  },
+  async claimImportAi() {
+    const { sb } = await lightMe();
+    const { data, error } = await sb.rpc("claim_import_ai");
+    if (error) throw new Error(error.message); // the caller then carries on without AI
+    return data === true;
+  },
+  async smartImport(plan: SmartImportPlan): Promise<SmartImportResult> {
+    const { sb } = await lightMe();
+    // one database function, so it is all saved or nothing is (migration 0012)
+    const { data, error } = await sb.rpc("smart_import", {
+      p: {
+        distributors: plan.distributors,
+        items: plan.items.map((i) => ({
+          ref: i.ref, name: i.name, category: i.category, pack: i.pack, distributor_id: i.distributorId ?? null, distributor_ref: i.distributorRef ?? null,
+          lead_time_days: i.leadTimeDays, min_safety_stock: i.minSafetyStock, order_cover_days: i.orderCoverDays, stock_now: i.stockNow,
+        })),
+        sales: plan.sales.map((s) => ({ item_id: s.itemId ?? null, item_ref: s.itemRef ?? null, date: s.date, qty: s.qty })),
+      },
+    });
+    if (error) {
+      if (/smart_import/.test(error.message) && /not exist|schema cache|find the function/i.test(error.message)) throw new Error(setupMessage(error.message));
+      if (error.code === "23505") throw new Error("An item or distributor with one of these names already exists (it may have been removed before). Change the name.");
+      throw friendly(error, "Nothing was saved. Please try again.");
+    }
+    return data as SmartImportResult;
   },
   async createOrder(distributorId, lines, prepSeconds = null) {
     const { sb, user, businessDate } = await lightMe();

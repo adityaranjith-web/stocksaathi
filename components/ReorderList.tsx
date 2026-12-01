@@ -83,7 +83,7 @@ export default function ReorderList({ groups, shopName }: { groups: Group[]; sho
       {groups.map((g, gi) => (
         <Glass key={g.distributor.id} blur={false} delay={Math.min(gi, 4)} className="p-4">
           <DotLabel>{g.distributor.name}</DotLabel>
-          <p className="mb-2 mt-1 text-sm text-ink-2">Salesman: {g.distributor.salesman}</p>
+          <p className="mb-2 mt-1 text-sm text-ink-2">{g.distributor.salesman ? `Salesman: ${g.distributor.salesman}` : "No salesman"}</p>
           <ul className="divide-y divide-line">
             {g.lines.map((l) => (
               <li key={l.itemId} className="py-3">

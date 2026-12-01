@@ -13,7 +13,7 @@ const heading = (list: { heading: string; paragraphs: string[] }[], h: string) =
 describe("Privacy Policy (the public page Google asks for)", () => {
   it("has the title and the date", () => {
     expect(PRIVACY_TITLE).toBe("StockSaathi Privacy Policy");
-    expect(LEGAL_UPDATED).toBe("13 November 2026");
+    expect(LEGAL_UPDATED).toBe("1 December 2026");
     expect(src("app/privacy/page.tsx")).toContain("LEGAL_UPDATED");
     expect(src("components/LegalDoc.tsx")).toContain("Last updated: {updated}");
   });
@@ -63,6 +63,9 @@ describe("Privacy Policy (the public page Google asks for)", () => {
     const ai = src("docs/ai-integration.md");
     expect(ai).toMatch(/no shop name, locality, owner, helper, distributor, salesman or phone number/);
     expect(heading(PRIVACY_SECTIONS, "Where it is stored")).toMatch(/item names, daily sales counts and stock levels/);
+    // Smart import sends something different, and the page must say so
+    expect(heading(PRIVACY_SECTIONS, "Where it is stored")).toMatch(/new item names\. It also gets your distributors' names and what they supply/);
+    expect(ai).toMatch(/Smart import/);
   });
 });
 
