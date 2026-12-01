@@ -186,18 +186,25 @@ const GRID = {
 
 export type DotIconName = keyof typeof GRID;
 
+/** One dot as a path: two half circles. */
+const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
+
+// Worked out once: for every icon, the lit dots and the faint dots.
+const PATHS = Object.fromEntries(Object.entries(GRID).map(([name, rows]) => {
+  let lit = "", faint = "";
+  rows.forEach((row, y) => [...row].forEach((c, x) => {
+    if (c === "#") lit += dot(x * 2 + 1, y * 2 + 1, 0.82);
+    else faint += dot(x * 2 + 1, y * 2 + 1, 0.28);
+  }));
+  return [name, { lit, faint }];
+})) as Record<DotIconName, { lit: string; faint: string }>;
+
 export default function DotIcon({ name, size = 24, className, label }: { name: DotIconName; size?: number; className?: string; label?: string }) {
-  const rows = GRID[name];
-  const dots: React.ReactNode[] = [];
-  rows.forEach((row, y) => {
-    [...row].forEach((c, x) => {
-      const on = c === "#";
-      dots.push(<circle key={`${x}-${y}`} cx={x * 2 + 1} cy={y * 2 + 1} r={on ? 0.82 : 0.28} opacity={on ? 1 : 0.35} />);
-    });
-  });
+  const { lit, faint } = PATHS[name];
   return (
     <svg viewBox="0 0 14 14" width={size} height={size} fill="currentColor" className={className} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true} focusable="false">
-      {dots}
+      <path d={faint} opacity={0.35} />
+      <path d={lit} />
     </svg>
   );
 }

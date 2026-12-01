@@ -13,6 +13,7 @@ vi.mock("react", async (orig) => ({ ...(await orig<typeof import("react")>()), c
 vi.mock("@/lib/data", () => ({
   getStore: () => ({
     getMe: async () => ({ name: "x", role: h.role, isTeam: false }),
+    whoAmI: async () => ({ name: "x", role: h.role, isTeam: false }),
     listItems: async () => { h.calls.push("listItems"); return []; },
     listDistributors: async () => [],
     importSales: async () => { h.calls.push("importSales"); return { saved: 0, duplicates: 0, errors: [] }; },

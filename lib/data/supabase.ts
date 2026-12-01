@@ -149,6 +149,10 @@ export const supabaseStore: Store = {
     const { me } = await snap();
     return { name: me!.name, role: me!.role, isTeam: Boolean(me!.is_team) };
   },
+  async whoAmI(): Promise<Me> {
+    const { user } = await lightMe();
+    return { name: user.name, role: user.role, isTeam: Boolean(user.is_team) };
+  },
   async getBusinessDay(): Promise<BusinessDay> {
     const { business } = await snap();
     const real = todayIST();
@@ -247,9 +251,10 @@ export const supabaseStore: Store = {
     const { error } = await sb.from("sales").insert({ shop_id: user.shop_id, item_id: itemId, sale_date: businessDate, quantity: qty, entry_method: method, logged_by: user.id, ...(at ? { sold_at: at.toISOString() } : {}) });
     if (error) throw new Error(error.message);
   },
-  async addDelivery(itemId, qty) {
+  async addDeliveries(lines) {
     const { sb, user, businessDate } = await lightMe();
-    const { error } = await sb.from("deliveries").insert({ shop_id: user.shop_id, item_id: itemId, quantity: qty, received_on: businessDate });
+    // one insert for all the lines: one round trip, and nothing is half saved
+    const { error } = await sb.from("deliveries").insert(lines.map((l) => ({ shop_id: user.shop_id, item_id: l.itemId, quantity: l.qty, received_on: businessDate })));
     if (error) throw friendly(error, error.message);
   },
   async importSales(rows: ImportRow[]): Promise<ImportResult> {

@@ -5,6 +5,7 @@ import Glass from "@/components/ui/Glass";
 import Button from "@/components/ui/Button";
 import DotIcon from "@/components/ui/DotIcon";
 import { DotLabel } from "@/components/ui/DotText";
+import { sendJson } from "@/lib/api-client";
 
 export default function DeliveryForm({ items }: { items: { id: string; name: string; pack: string }[] }) {
   const router = useRouter();
@@ -12,13 +13,16 @@ export default function DeliveryForm({ items }: { items: { id: string; name: str
   const [qty, setQty] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [bad, setBad] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     const n = parseInt(qty, 10);
     if (!n || n < 1) { setBad(true); setMsg("Enter how many units arrived."); return; }
-    const res = await fetch("/api/deliveries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemId, qty: n }) });
-    if (!res.ok) { setBad(true); setMsg("Not saved. Please try again."); return; }
+    setBusy(true); setMsg(null);
+    const r = await sendJson("POST", "/api/deliveries", { itemId, qty: n });
+    setBusy(false);
+    if (!r.ok) { setBad(true); setMsg("Not saved. Please try again."); return; }
     setBad(false);
     setMsg(`Saved: ${n} × ${items.find((i) => i.id === itemId)?.name} added to stock.`);
     setQty("");
@@ -36,7 +40,7 @@ export default function DeliveryForm({ items }: { items: { id: string; name: str
       <label className="block text-sm font-semibold">Units received
         <input type="number" inputMode="numeric" min={1} value={qty} onChange={(e) => setQty(e.target.value)} className="field mt-1 block w-full text-lg" />
       </label>
-      <Button full icon="check">Save delivery</Button>
+      <Button full icon="check" busy={busy}>{busy ? "Saving…" : "Save delivery"}</Button>
       {msg && (
         <p role={bad ? "alert" : "status"} className={`flex items-center gap-2 text-sm font-semibold ${bad ? "text-alert" : ""}`}>
           <DotIcon name={bad ? "alert" : "check"} size={18} />{msg}

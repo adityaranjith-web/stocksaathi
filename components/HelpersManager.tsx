@@ -18,6 +18,7 @@ export default function HelpersManager({ helpers }: { helpers: Helper[] }) {
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
@@ -32,7 +33,9 @@ export default function HelpersManager({ helpers }: { helpers: Helper[] }) {
 
   async function remove(h: Helper) {
     if (!window.confirm(`Remove ${h.name || h.email}? They will not be able to record sales.`)) return;
+    setRemoving(h.id);
     const r = await sendJson("DELETE", `/api/helpers?id=${encodeURIComponent(h.id)}`);
+    setRemoving(null);
     if (!r.ok) { setError(r.error); return; }
     router.refresh();
   }
@@ -46,7 +49,7 @@ export default function HelpersManager({ helpers }: { helpers: Helper[] }) {
         </Field>
         <Field label="Name"><input className="field w-full" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} /></Field>
         <FormMessage error={error} ok={ok} />
-        <Button full icon="plus" disabled={busy}>Add helper</Button>
+        <Button full icon="plus" busy={busy}>{busy ? "Adding…" : "Add helper"}</Button>
       </Glass>
 
       <Glass blur={false} className="p-4">
@@ -60,7 +63,7 @@ export default function HelpersManager({ helpers }: { helpers: Helper[] }) {
                 <p className="truncate text-xs text-ink-2">{h.email || "Email not shown"}</p>
                 <div className="mt-1"><Badge>{h.status === "Invited" ? "Waiting for first sign-in" : "Active"}</Badge></div>
               </div>
-              <Button type="button" variant="ghost" onClick={() => remove(h)}>Remove</Button>
+              <Button type="button" variant="ghost" onClick={() => remove(h)} busy={removing === h.id}>{removing === h.id ? "Removing…" : "Remove"}</Button>
             </li>
           ))}
         </ul>

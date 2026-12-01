@@ -41,7 +41,7 @@ export default function DistributorForm({ distributor }: { distributor?: Distrib
         </select>
       </Field>
       <FormMessage error={error} />
-      <Button full icon="check" disabled={busy}>{distributor ? "Save changes" : "Add distributor"}</Button>
+      <Button full icon="check" busy={busy}>{busy ? "Saving…" : distributor ? "Save changes" : "Add distributor"}</Button>
     </Glass>
   );
 }

@@ -121,6 +121,19 @@ describe("a page costs ONE call: the snapshot (the sign-in is read from the cook
   });
 });
 
+describe("saving does not load the whole shop", () => {
+  it("checking who may save (the owner-only API routes) reads the user's row, not the snapshot", async () => {
+    await useFake();
+    expect(await store.whoAmI()).toMatchObject({ role: "owner", isTeam: false });
+    expect(sorted()).toEqual(["rest:users"]);
+  });
+  it("a Deliveries Save of three lines is ONE insert", async () => {
+    await useFake();
+    await store.addDeliveries([{ itemId: "I001", qty: 1 }, { itemId: "I002", qty: 2 }, { itemId: "I003", qty: 3 }]);
+    expect(sorted()).toEqual(["rest:deliveries", "rest:users"]);
+  });
+});
+
 describe("signed out, no shop, and the invite", () => {
   it("signed out is signed out (not a set-up fault)", async () => {
     await useFake({ signedIn: false });

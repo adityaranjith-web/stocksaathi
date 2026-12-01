@@ -88,7 +88,10 @@ export interface Store {
   listOrders(sinceDate: string): Promise<OrderRecord[]>;
   /** `at` is the moment of the tap, sent only for sales saved offline: the same person, item and moment is the same sale, so a repeat is ignored. */
   addSale(itemId: string, qty: number, method: "Quick tap" | "CSV upload", at?: Date): Promise<void>;
-  addDelivery(itemId: string, qty: number): Promise<void>;
+  /** All the lines of one Save, stored together: all or nothing. */
+  addDeliveries(lines: { itemId: string; qty: number }[]): Promise<void>;
+  /** Who is asking, for actions that save: like getMe, but without loading the whole shop. */
+  whoAmI(): Promise<Me>;
   importSales(rows: ImportRow[]): Promise<ImportResult>;
   /** Smart import: may the AI be asked for item details now? (At most 3 uploads a day per shop.) Counts the use. */
   claimImportAi(): Promise<boolean>;

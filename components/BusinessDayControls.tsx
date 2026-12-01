@@ -81,7 +81,7 @@ export default function BusinessDayControls({ today, next, simulated, sampleShop
               <span>Fill the day with sample sales<span className="block font-normal text-ink-2">Only {count} sale{count === 1 ? "" : "s"} recorded. Sample sales are marked as sample data.</span></span>
             </label>
           )}
-          <Button full icon="check" onClick={closeDay} disabled={busy}>{busy ? "Closing the day…" : "Yes, close the day"}</Button>
+          <Button full icon="check" onClick={closeDay} busy={busy}>{busy ? "Closing the day…" : "Yes, close the day"}</Button>
           <Button full variant="ghost" onClick={() => setStep("idle")} disabled={busy}>Not now</Button>
         </>
       )}
@@ -89,7 +89,7 @@ export default function BusinessDayControls({ today, next, simulated, sampleShop
         <>
           <p className="text-sm font-semibold">Go back to the real date?</p>
           <p className="text-sm text-ink-2">Sample sales and forecasts for today and later are removed. Real sales are kept.</p>
-          <Button full onClick={backToReal} disabled={busy}>{busy ? "Going back…" : "Yes, go back"}</Button>
+          <Button full onClick={backToReal} busy={busy}>{busy ? "Going back…" : "Yes, go back"}</Button>
           <Button full variant="ghost" onClick={() => setStep("idle")} disabled={busy}>Not now</Button>
         </>
       )}

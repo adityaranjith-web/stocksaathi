@@ -1,47 +1,59 @@
 "use client";
 import { useEffect, useState } from "react";
 import DotIcon from "./DotIcon";
+import { LITE_KEY, PANEL_KEY, effectsFor, type PanelChoice, type Phone } from "@/lib/effects";
 
-const KEY = "stocksaathi.panels"; // "solid" or "glass": the owner's own choice
 type Nav = Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
 
-function apply(solid: boolean) {
-  if (solid) document.documentElement.dataset.glass = "solid";
-  else delete document.documentElement.dataset.glass;
+function apply({ solid, lite }: { solid: boolean; lite: boolean }) {
+  const d = document.documentElement.dataset;
+  if (solid) d.glass = "solid"; else delete d.glass;
+  if (lite) d.effects = "lite"; else delete d.effects;
 }
-function readChoice(): "solid" | "glass" | null {
-  try { const v = localStorage.getItem(KEY); return v === "solid" || v === "glass" ? v : null; } catch { return null; }
+function readChoice(): PanelChoice {
+  try { const v = localStorage.getItem(PANEL_KEY); return v === "solid" || v === "glass" ? v : null; } catch { return null; }
 }
 
-// Chooses glass or solid panels.
-// 1. The phone's "reduce transparency" setting is handled in CSS.
+// Chooses the look (see lib/effects.ts).
+// 1. The phone's "reduce transparency" and "reduce motion" settings are handled in CSS.
 // 2. The owner's own choice (the button below) always wins.
-// 3. Otherwise the app goes solid on weak phones: low memory, few cores, data saver, or a slow first second.
+// 3. Otherwise the app goes lighter on weak phones: low memory, few cores, data saver, or slow drawing.
 export default function GlassMode() {
   const [solid, setSolid] = useState(false);
 
   useEffect(() => {
     const choice = readChoice();
-    if (choice) { setSolid(choice === "solid"); apply(choice === "solid"); return; }
     const nav = navigator as Nav;
-    const weak = (nav.deviceMemory ?? 8) <= 2 || (nav.hardwareConcurrency ?? 8) <= 4 || nav.connection?.saveData === true;
-    if (weak) { setSolid(true); apply(true); return; }
-    // Frame check: if the first second runs under about 30 frames a second, switch to solid panels.
+    const phone: Phone = { deviceMemory: nav.deviceMemory, cores: nav.hardwareConcurrency, saveData: nav.connection?.saveData };
+    let slowBefore = false;
+    try { slowBefore = sessionStorage.getItem(LITE_KEY) === "1"; } catch { /* storage blocked */ }
+    const show = (e: { solid: boolean; lite: boolean }) => {
+      setSolid(e.solid);
+      apply({ solid: e.solid, lite: e.lite || (slowBefore && choice !== "glass") });
+    };
+    const first = effectsFor(choice, phone);
+    show(first);
+    if (choice === "glass" || first.lite || slowBefore) return;
+    // Frame check: count the frames drawn in one second, once the first screen has settled.
     let raf = 0; let frames = 0; let start = 0;
     const tick = (t: number) => {
       if (!start) start = t;
       frames++;
-      if (t - start < 1000) raf = requestAnimationFrame(tick);
-      else if (frames < 30) { setSolid(true); apply(true); }
+      if (t - start < 1000) { raf = requestAnimationFrame(tick); return; }
+      const e = effectsFor(choice, { ...phone, fps: (frames * 1000) / (t - start) });
+      if (!e.lite) return;
+      try { sessionStorage.setItem(LITE_KEY, "1"); } catch { /* storage blocked */ }
+      show(e);
     };
-    const timer = setTimeout(() => { raf = requestAnimationFrame(tick); }, 800);
+    const timer = setTimeout(() => { if (document.visibilityState === "visible") raf = requestAnimationFrame(tick); }, 800);
     return () => { clearTimeout(timer); cancelAnimationFrame(raf); };
   }, []);
 
   function toggle() {
     const next = !solid;
-    setSolid(next); apply(next);
-    try { localStorage.setItem(KEY, next ? "solid" : "glass"); } catch { /* storage blocked */ }
+    setSolid(next);
+    apply({ solid: next, lite: false });
+    try { localStorage.setItem(PANEL_KEY, next ? "solid" : "glass"); } catch { /* storage blocked */ }
   }
 
   return (

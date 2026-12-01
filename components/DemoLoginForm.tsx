@@ -32,7 +32,7 @@ export default function DemoLoginForm() {
         <input className="field w-full" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required maxLength={200} autoComplete="current-password" />
       </Field>
       <FormMessage error={error} />
-      <Button full icon="next" disabled={busy || !email.trim() || !password}>{busy ? "Signing in…" : "Sign in to the demo"}</Button>
+      <Button full icon="next" busy={busy} disabled={!email.trim() || !password}>{busy ? "Signing in…" : "Sign in to the demo"}</Button>
     </form>
   );
 }

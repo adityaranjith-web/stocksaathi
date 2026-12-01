@@ -10,6 +10,7 @@ import { DotLabel, DotNumber } from "@/components/ui/DotText";
 import { clock, formatPrepTime } from "@/lib/prep-time";
 import { waLink, whatsappDigits } from "@/lib/whatsapp";
 import { orderText, shareAction, type SentOrder } from "@/lib/share-order";
+import { sendJson } from "@/lib/api-client";
 
 export type Line = { itemId: string; name: string; pack: string; stock: number; suggested: number; confidence: "High" | "Medium" | "Low"; perDay: number };
 export type Group = { distributor: { id: string; name: string; salesman: string; whatsapp: string }; lines: Line[] };
@@ -19,26 +20,33 @@ export type Group = { distributor: { id: string; name: string; salesman: string;
  * Time with the phone screen off or the app in the background is not counted. The clock restarts after each Share.
  */
 function usePrepTimer() {
-  const [seconds, setSeconds] = useState(0);
   const elapsedMs = useRef(0);
   const last = useRef(0);
+  // Only the clock on screen is drawn again each second, not the whole list (see OrderClock).
+  const show = useRef<(seconds: number) => void>(() => {});
   useEffect(() => {
     last.current = Date.now();
     const id = setInterval(() => {
       const now = Date.now();
       if (document.visibilityState === "visible") elapsedMs.current += Math.min(now - last.current, 2000);
       last.current = now;
-      setSeconds(Math.floor(elapsedMs.current / 1000));
+      show.current(Math.floor(elapsedMs.current / 1000));
     }, 1000);
     return () => clearInterval(id);
   }, []);
   return {
-    seconds,
+    show,
     /** Seconds counted so far. */
     read: () => Math.round(elapsedMs.current / 1000),
     /** Start again from zero (after an order is shared). */
-    reset() { elapsedMs.current = 0; last.current = Date.now(); setSeconds(0); },
+    reset() { elapsedMs.current = 0; last.current = Date.now(); show.current(0); },
   };
+}
+
+function OrderClock({ show }: { show: React.RefObject<(seconds: number) => void> }) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => { show.current = setSeconds; }, [show]);
+  return <span role="timer" aria-label="Time spent on this order list"><DotNumber size={40}>{clock(seconds)}</DotNumber></span>;
 }
 
 export default function ReorderList({ groups, shopName }: { groups: Group[]; shopName: string }) {
@@ -56,11 +64,11 @@ export default function ReorderList({ groups, shopName }: { groups: Group[]; sho
     const lines = g.lines.map((l) => ({ itemId: l.itemId, qty: qty[l.itemId] ?? 0 })).filter((l) => l.qty > 0);
     const first = true; // only the first share is timed
     const prepSeconds = first ? timer.read() : null; // the moment Share was tapped
-    const res = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ distributorId: g.distributor.id, lines, prepSeconds }) });
+    const res = await sendJson("POST", "/api/orders", { distributorId: g.distributor.id, lines, prepSeconds });
     setBusy(null);
     if (!res.ok) { setError("Order not saved. Please try again."); return; }
     setError(null);
-    const { orderId } = await res.json();
+    const { orderId } = res.data as { orderId: string };
     if (first && prepSeconds !== null) {
       setTook((t) => ({ ...t, [g.distributor.id]: formatPrepTime(prepSeconds) }));
       timer.reset();
@@ -77,7 +85,7 @@ export default function ReorderList({ groups, shopName }: { groups: Group[]; sho
           <DotLabel>Order timer</DotLabel>
           <p className="mt-1 text-xs text-ink-2">Target: under 5 minutes to prepare an order</p>
         </div>
-        <span role="timer" aria-label="Time spent on this order list"><DotNumber size={40}>{clock(timer.seconds)}</DotNumber></span>
+        <OrderClock show={timer.show} />
       </Glass>
       {error && <Glass blur={false} alert role="alert" className="flex items-center gap-3 p-4 text-sm font-semibold"><DotIcon name="alert" size={22} />{error}</Glass>}
       {groups.map((g, gi) => (
@@ -100,8 +108,8 @@ export default function ReorderList({ groups, shopName }: { groups: Group[]; sho
             ))}
           </ul>
           <div className="mt-3">
-            <Button full icon={sent[g.distributor.id] ? "check" : "share"} onClick={() => share(g)} disabled={busy === g.distributor.id}>
-              {sent[g.distributor.id] ? `Sent as ${sent[g.distributor.id].orderId} · share again` : "Share order on WhatsApp"}
+            <Button full icon={sent[g.distributor.id] ? "check" : "share"} onClick={() => share(g)} busy={busy === g.distributor.id}>
+              {busy === g.distributor.id ? "Saving order…" : sent[g.distributor.id] ? `Sent as ${sent[g.distributor.id].orderId} · share again` : "Share order on WhatsApp"}
             </Button>
             {sent[g.distributor.id] && <p className="mt-2 text-xs text-ink-2">This order is saved, so the quantities are locked. Tap the button to open WhatsApp again.</p>}
             {whatsappDigits(g.distributor.whatsapp) === null && (

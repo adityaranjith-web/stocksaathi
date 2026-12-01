@@ -56,7 +56,7 @@ export default function DeliveriesForm({ groups }: { groups: DeliveryGroup[] }) 
         </Glass>
       ))}
       <FormMessage error={error} />
-      <Button full icon="check" onClick={save} disabled={busy}>Save all deliveries</Button>
+      <Button full icon="check" onClick={save} busy={busy}>{busy ? "Saving…" : "Save all deliveries"}</Button>
       <p className="px-1 text-xs text-ink-2">Stock = old stock + delivered. A line is closed when you save it, even if fewer units arrived. Set a line to 0 to leave it open.</p>
       {toast && <Toast>{toast}</Toast>}
     </div>

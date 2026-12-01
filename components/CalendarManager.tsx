@@ -19,6 +19,7 @@ export default function CalendarManager({ days, today }: { days: Day[]; today: s
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
   const upcoming = days.filter((d) => d.date >= today);
   const past = days.filter((d) => d.date < today).reverse();
 
@@ -35,7 +36,9 @@ export default function CalendarManager({ days, today }: { days: Day[]; today: s
 
   async function remove(d: Day) {
     if (!window.confirm(`Remove ${d.name} (${show(d.date)}) from the calendar?`)) return;
+    setRemoving(d.date);
     const r = await sendJson("DELETE", `/api/calendar?date=${d.date}`);
+    setRemoving(null);
     if (!r.ok) { setError(r.error); return; }
     router.refresh();
   }
@@ -48,7 +51,7 @@ export default function CalendarManager({ days, today }: { days: Day[]; today: s
             <p className="font-semibold">{d.name}</p>
             <p className="text-xs text-ink-2">{show(d.date)} · +{d.upliftPct}% sales</p>
           </div>
-          <Button type="button" variant="ghost" onClick={() => remove(d)}>Remove</Button>
+          <Button type="button" variant="ghost" onClick={() => remove(d)} busy={removing === d.date}>{removing === d.date ? "Removing…" : "Remove"}</Button>
         </li>
       ))}
     </ul>
@@ -64,7 +67,7 @@ export default function CalendarManager({ days, today }: { days: Day[]; today: s
           <input className="field w-full" type="number" inputMode="numeric" min={0} max={200} value={uplift} onChange={(e) => setUplift(e.target.value)} required />
         </Field>
         <FormMessage error={error} ok={ok} />
-        <Button full icon="calendar" disabled={busy}>Save day</Button>
+        <Button full icon="calendar" busy={busy}>{busy ? "Saving…" : "Save day"}</Button>
         <p className="text-xs text-ink-2">Using a date that is already on the list changes it.</p>
       </Glass>
       <Glass blur={false} className="p-4">

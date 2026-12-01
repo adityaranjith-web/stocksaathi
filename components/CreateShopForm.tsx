@@ -34,7 +34,7 @@ export default function CreateShopForm() {
         <span>I have read the privacy notice above and I agree.</span>
       </label>
       <FormMessage error={error} />
-      <Button full icon="check" disabled={busy || !agree || name.trim().length < 2}>Create my shop</Button>
+      <Button full icon="check" busy={busy} disabled={!agree || name.trim().length < 2}>{busy ? "Creating your shop…" : "Create my shop"}</Button>
     </Glass>
   );
 }

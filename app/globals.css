@@ -40,12 +40,18 @@
   --alert-edge: rgba(166, 31, 24, 0.45);
 
   /* Shape, blur, motion */
+  --press: 0.2s; /* how long a button takes to spring back */
   --r-lg: 24px;
   --r-md: 16px;
   --r-pill: 999px;
   --blur: 16px;
   --tap: 48px; /* minimum touch target (44px is the floor) */
   --spring: linear(0, 0.1126, 0.3448, 0.588 11.5%, 0.7876, 0.9262, 1.0076 23.1%, 1.0453, 1.0543, 1.0477 34.6%, 1.035, 1.0218, 1.0111 46.2%, 1.0038, 0.9995, 0.9975 57.7%, 0.9971, 0.9974, 0.9981 69.2%, 0.9988, 0.9994, 0.9998 80.8%, 1, 1.0001, 1.0002 92.3%, 1.0001, 1);
+}
+
+/* A smaller blur on phone screens: it costs far less to draw and looks almost the same. */
+@media (max-width: 640px) {
+  :root { --blur: 10px; }
 }
 
 @media (prefers-color-scheme: dark) {
@@ -130,16 +136,25 @@ body::before {
   border-radius: var(--r-lg);
   box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-hi);
 }
-/* Only a few panels per screen get real blur (it costs battery and speed). */
-.glass-blur {
+/* Real blur costs battery and speed, so only the bar that content scrolls under always has it. A panel sits on the soft
+   background, where blur makes almost no difference on a phone, so panels get it only on wider screens. */
+.nav-bar.glass-blur {
   -webkit-backdrop-filter: blur(var(--blur)) saturate(1.5);
   backdrop-filter: blur(var(--blur)) saturate(1.5);
+}
+@media (min-width: 641px) {
+  .glass-blur {
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(1.5);
+    backdrop-filter: blur(var(--blur)) saturate(1.5);
+  }
 }
 /* Solid mode: switch the blur off completely (no hidden compositing layer either). */
 :root[data-glass="solid"] .glass-blur { -webkit-backdrop-filter: none; backdrop-filter: none; }
 @media (prefers-reduced-transparency: reduce) {
-  .glass-blur { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .glass-blur.glass-blur { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+/* Long grids: tiles far off the screen are not drawn until they come near it. */
+.tile { content-visibility: auto; contain-intrinsic-size: auto 134px; }
 /* Faint dot grid in a panel corner: the instrument detail. */
 .glass-dots::after {
   content: "";
@@ -175,11 +190,23 @@ body::before {
   font-weight: 700; font-size: 1rem;
   border: 1px solid transparent;
   cursor: pointer; user-select: none;
-  transition: transform 0.45s var(--spring), background-color 0.2s, opacity 0.2s;
+  transition: transform var(--press) var(--spring), background-color 0.2s, opacity 0.2s;
 }
-.btn:active { transform: scale(0.96); }
+.btn:active { transform: scale(0.96); transition-duration: 0s; }
 .btn:focus-visible, .field:focus-visible, .navlink:focus-visible, .icon-btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .btn[disabled], .btn[aria-disabled="true"] { opacity: 0.55; pointer-events: none; }
+/* Working on your tap: not greyed out, with three dots that blink (Button "busy"). */
+.btn[aria-busy="true"] { opacity: 0.85; }
+.busy-dots { display: inline-flex; gap: 4px; }
+.busy-dots i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: blink 0.9s linear infinite; }
+.busy-dots i:nth-child(2) { animation-delay: 0.15s; }
+.busy-dots i:nth-child(3) { animation-delay: 0.3s; }
+
+/* Grey bars shown while a screen is on its way (the loading.tsx files). */
+.bone { display: block; border-radius: var(--r-pill); background: var(--line); animation: blink 1.2s ease-in-out infinite; }
+
+/* A list row or card that is a link shows the tap at once. */
+main a:not(.btn):not(.press):active { background-color: var(--line); }
 .btn-primary { background: var(--ink); color: var(--ink-inverse); box-shadow: 0 6px 18px rgba(16, 21, 28, 0.25); }
 .btn-ghost { background: var(--glass-bg); color: var(--ink); border-color: var(--field-edge); }
 .btn-alert { background: var(--alert); color: var(--ink-inverse); }
@@ -187,9 +214,9 @@ body::before {
   display: inline-grid; place-items: center; width: var(--tap); height: var(--tap);
   border-radius: var(--r-pill); background: var(--glass-bg); color: var(--ink);
   border: 1px solid var(--glass-edge); cursor: pointer;
-  transition: transform 0.45s var(--spring);
+  transition: transform var(--press) var(--spring);
 }
-.icon-btn:active { transform: scale(0.92); }
+.icon-btn:active { transform: scale(0.92); transition-duration: 0s; }
 
 .field {
   min-height: var(--tap); border-radius: var(--r-md);
@@ -215,7 +242,7 @@ body::before {
   padding: 0.85rem 1.1rem; border-radius: var(--r-md);
   background: var(--ink); color: var(--ink-inverse); font-weight: 600;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
-  animation: toast-in 0.6s var(--spring) both;
+  animation: toast-in 0.18s ease-out both;
 }
 .toast-alert { background: var(--alert); }
 
@@ -227,7 +254,8 @@ body::before {
   position: absolute; inset-block: 0; left: 0; width: calc(100% / var(--n));
   border-radius: var(--r-pill); background: var(--ink);
   transform: translateX(calc(var(--i) * 100%));
-  transition: transform 0.55s var(--spring);
+  transition: transform 0.22s ease-out;
+  will-change: transform; /* the one thing that moves while a new screen loads */
 }
 .navlink {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
@@ -237,24 +265,33 @@ body::before {
 .navlink[aria-current="page"] { color: var(--ink-inverse); }
 
 /* ---------- Motion ---------- */
-.rise { animation: rise 0.7s var(--spring) both; animation-delay: calc(var(--d, 0) * 70ms); }
+.rise { animation: rise 0.24s ease-out both; animation-delay: calc(var(--d, 0) * 25ms); }
 /* Fail-safe: a panel must never stay invisible. If the entrance animation does not run (a tab that is not being drawn, a slow phone),
-   MotionGuard sets data-motion="done" after about 1.6 seconds and every panel is shown as it is. */
+   MotionGuard sets data-motion="done" after about 0.6 seconds and every panel is shown as it is. */
 html[data-motion="done"] .rise { animation: none; opacity: 1; transform: none; }
-.press { transition: transform 0.45s var(--spring); }
-.press:active { transform: scale(0.98); }
+.press { transition: transform var(--press) var(--spring); }
+.press:active { transform: scale(0.98); transition-duration: 0s; }
 
 /* Red alert panel */
 .glass-alert { background: var(--alert-bg); border-color: var(--alert-edge); color: var(--alert); }
 
 }
 
-@keyframes rise { from { opacity: 0; transform: translateY(16px) scale(0.97); } to { opacity: 1; transform: none; } }
-@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 24px) scale(0.95); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+/* Entrances only move and fade (never layout). They start partly visible, so the content counts as shown at once. */
+@keyframes rise { from { opacity: 0.4; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes toast-in { from { opacity: 0.4; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .rise, .toast { animation: none; }
+  .rise, .toast, .bone, .busy-dots i { animation: none; }
   .toast { transform: translateX(-50%); }
   .btn, .icon-btn, .press, .nav-pill { transition: none; }
   .btn:active, .icon-btn:active, .press:active { transform: none; }
 }
+
+/* "Lite effects": chosen by the app on weaker phones (lib/effects.ts). Same colours and layout, no blur, no animation. */
+:root[data-effects="lite"] .glass-blur { -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-effects="lite"] .nav-bar { background: var(--solid-bg); }
+:root[data-effects="lite"] .rise, :root[data-effects="lite"] .toast, :root[data-effects="lite"] .bone { animation: none; }
+:root[data-effects="lite"] .toast { transform: translateX(-50%); }
+:root[data-effects="lite"] .btn, :root[data-effects="lite"] .icon-btn, :root[data-effects="lite"] .press, :root[data-effects="lite"] .nav-pill { transition: none; }

@@ -12,16 +12,18 @@ export type Access =
   | { state: "no-shop" } // signed in with Google, but no shop and no helper invite: show "Create your shop"
   | { state: "error"; message: string }; // the database or its set-up is wrong
 
-/** Looked up once per page. Never mistakes a broken database for "signed out". */
-export const getAccess = cache(async (): Promise<Access> => {
+async function accessFrom(lookUp: () => Promise<Me>): Promise<Access> {
   try {
-    return { state: "ok", me: await getStore().getMe() };
+    return { state: "ok", me: await lookUp() };
   } catch (e) {
     if (e instanceof AccessError) return { state: e.code };
     if (e instanceof SetupError) return { state: "error", message: e.message };
     return { state: "error", message: (e as Error).message };
   }
-});
+}
+
+/** Looked up once per page. Never mistakes a broken database for "signed out". */
+export const getAccess = cache((): Promise<Access> => accessFrom(() => getStore().getMe()));
 
 /** The signed-in person with a shop, or null (used by the layout, which must never crash). */
 export const getMe = cache(async (): Promise<Me | null> => {
@@ -53,8 +55,11 @@ export async function requireTeam(): Promise<Me> {
 }
 
 // ----- for API routes: return a response to send back, or null when the person is allowed -----
+// An action only needs to know who is asking. It does not load the whole shop, as a screen does (getAccess).
+const getActionAccess = (): Promise<Access> => accessFrom(() => getStore().whoAmI());
+
 async function who(): Promise<{ me: Me } | { denied: Response }> {
-  const a = await getAccess();
+  const a = await getActionAccess();
   if (a.state === "ok") return { me: a.me };
   if (a.state === "no-shop") return { denied: new Response("Create your shop first.", { status: 403 }) };
   if (a.state === "error") return { denied: new Response(a.message, { status: 503 }) };

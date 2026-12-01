@@ -37,7 +37,7 @@ export default function DeleteAccountForm({ shopName, live }: { shopName: string
         <input className="field w-full" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" disabled={!live} />
       </Field>
       <FormMessage error={error} />
-      <Button full variant="alert" icon="alert" disabled={!live || busy || !matches}>Delete my account and all shop data</Button>
+      <Button full variant="alert" icon="alert" busy={busy} disabled={!live || !matches}>{busy ? "Deleting…" : "Delete my account and all shop data"}</Button>
     </Glass>
   );
 }

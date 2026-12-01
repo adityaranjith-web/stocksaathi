@@ -71,6 +71,9 @@ export const demoStore: Store = {
     const who = raw.users.find((u) => u.role === role);
     return { name: who?.name ?? role, role, isTeam: role === "owner" };
   },
+  async whoAmI() {
+    return this.getMe();
+  },
   async getBusinessDay(): Promise<BusinessDay> {
     const date = bizDate();
     return { date, realDate: todayIST(), simulated: date > todayIST(), sampleShop: true, salesToday: state().sales.filter((x) => x.date === date).length };
@@ -143,15 +146,17 @@ export const demoStore: Store = {
     s.sales.push({ date: bizDate(), itemId, qty, ...(item.currentStock < qty ? { taken: item.currentStock } : {}) }); // taken: only when the stock ran out
     item.currentStock = Math.max(0, item.currentStock - qty);
   },
-  async addDelivery(itemId, qty) {
+  async addDeliveries(lines) {
     const s = state();
-    const item = s.items.find((i) => i.id === itemId);
-    if (!item) throw new Error("Unknown item");
-    item.currentStock += qty;
-    s.deliveries.push({ date: bizDate(), itemId, qty });
-    for (const o of s.orders) if (!o.delivered && o.lines.some((l) => l.itemId === itemId)) {
-      o.lines = o.lines.filter((l) => l.itemId !== itemId);
-      if (!o.lines.length) o.delivered = true;
+    const found = lines.map((l) => ({ ...l, item: s.items.find((i) => i.id === l.itemId) }));
+    if (found.some((f) => !f.item)) throw new Error("Unknown item"); // nothing is saved if one line is wrong
+    for (const { itemId, qty, item } of found) {
+      item!.currentStock += qty;
+      s.deliveries.push({ date: bizDate(), itemId, qty });
+      for (const o of s.orders) if (!o.delivered && o.lines.some((l) => l.itemId === itemId)) {
+        o.lines = o.lines.filter((l) => l.itemId !== itemId);
+        if (!o.lines.length) o.delivered = true;
+      }
     }
   },
   async importSales(rows: ImportRow[]): Promise<ImportResult> {

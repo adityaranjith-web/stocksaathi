@@ -73,7 +73,7 @@ export default function ItemForm({ distributors, item }: { distributors: { id: s
         </Field>
       )}
       <FormMessage error={error} />
-      <Button full icon="check" disabled={busy}>{item ? "Save changes" : "Add item"}</Button>
+      <Button full icon="check" busy={busy}>{busy ? "Saving…" : item ? "Save changes" : "Add item"}</Button>
       {item && <Button full type="button" variant="ghost" onClick={stopSelling} disabled={busy}>Stop selling this item</Button>}
     </Glass>
   );

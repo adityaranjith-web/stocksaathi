@@ -152,7 +152,7 @@ export default function SmartImportReview({ csv, review, onDone, onCancel }: { c
 
       <FormMessage error={error} />
       {missing.length > 0 && <p role="status" className="px-1 text-sm font-semibold">{missing.length} {missing.length === 1 ? "item needs" : "items need"} a name and a distributor.</p>}
-      <Button full icon="check" onClick={confirm} disabled={busy || missing.length > 0}>{busy ? "Saving…" : "Add items and import sales"}</Button>
+      <Button full icon="check" onClick={confirm} busy={busy} disabled={missing.length > 0}>{busy ? "Saving…" : "Add items and import sales"}</Button>
       <Button full variant="ghost" onClick={onCancel} disabled={busy}>Cancel</Button>
       <p className="px-1 text-xs text-ink-2">The stock suggestion is {DEFAULTS.stockCoverDays} days of average sales. Type what is really on your shelf.</p>
     </div>

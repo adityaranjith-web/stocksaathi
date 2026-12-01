@@ -35,10 +35,15 @@ export function waiting(st: QueueStorage): number { return st.read().length; }
 
 const finish = (st: QueueStorage, id: string) => st.write(st.read().filter((p) => p.id !== id));
 
-/** Only one sender at a time across all pages of the app, where the browser supports it. */
+let tail: Promise<unknown> = Promise.resolve();
+
+/** Only one sender at a time: across all pages of the app where the browser supports it, else within this page. */
 export function browserLock<T>(fn: () => Promise<T>): Promise<T> {
   const locks = typeof navigator !== "undefined" ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
-  return locks ? (locks.request("stocksaathi-sales-queue", fn) as Promise<T>) : fn();
+  if (locks) return locks.request("stocksaathi-sales-queue", fn) as Promise<T>;
+  const run = tail.then(fn, fn);
+  tail = run.catch(() => {});
+  return run;
 }
 
 /**

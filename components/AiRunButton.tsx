@@ -28,7 +28,7 @@ export default function AiRunButton() {
 
   return (
     <div className="space-y-3">
-      <Button full icon="ai" onClick={run} disabled={busy}>{busy ? "Asking the AI…" : "Run AI forecast now"}</Button>
+      <Button full icon="ai" onClick={run} busy={busy}>{busy ? "Asking the AI…" : "Run AI forecast now"}</Button>
       <FormMessage error={error} ok={ok} />
     </div>
   );

@@ -5,8 +5,12 @@ import Glass from "@/components/ui/Glass";
 import Button from "@/components/ui/Button";
 import DotIcon from "@/components/ui/DotIcon";
 import { DotLabel } from "@/components/ui/DotText";
-import SmartImportReview, { type Done } from "@/components/SmartImportReview";
+import dynamic from "next/dynamic";
+import type { Done } from "@/components/SmartImportReview";
 import { count, type Review } from "@/lib/import/types";
+
+// The review screen is big and rarely used, so it is downloaded only when a file has new items.
+const SmartImportReview = dynamic(() => import("@/components/SmartImportReview"), { loading: () => <p className="p-4 text-sm font-semibold">Reading your file…</p> });
 
 type Result = { saved: number; duplicates?: number; errors: { line: number; issue: string }[] };
 

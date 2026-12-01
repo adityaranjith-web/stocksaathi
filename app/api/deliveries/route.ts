@@ -11,8 +11,7 @@ export async function POST(req: Request) {
   const lines: { itemId: string; qty: number }[] = Array.isArray(body.lines) ? body.lines : [{ itemId: body.itemId, qty: body.qty }];
   if (!lines.length || lines.length > 200 || lines.some((l) => typeof l.itemId !== "string" || !okQty(l.qty))) return new Response("Bad delivery", { status: 400 });
   try {
-    const store = getStore();
-    for (const l of lines) await store.addDelivery(l.itemId, l.qty);
+    await getStore().addDeliveries(lines.map((l) => ({ itemId: l.itemId, qty: l.qty })));
     return Response.json({ ok: true, saved: lines.length });
   } catch (e) {
     return new Response((e as Error).message, { status: 400 });
