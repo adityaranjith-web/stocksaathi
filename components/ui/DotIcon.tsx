@@ -186,15 +186,14 @@ const GRID = {
 
 export type DotIconName = keyof typeof GRID;
 
-/** One dot as a path: two half circles. */
-const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
-
-// Worked out once: for every icon, the lit dots and the faint dots.
+// Each icon is two lines of "points": a zero-length stroke with a round end is a dot as wide as the stroke.
+// Far smaller than 49 circles, both in the page's HTML and in the browser. Worked out once per icon.
 const PATHS = Object.fromEntries(Object.entries(GRID).map(([name, rows]) => {
   let lit = "", faint = "";
   rows.forEach((row, y) => [...row].forEach((c, x) => {
-    if (c === "#") lit += dot(x * 2 + 1, y * 2 + 1, 0.82);
-    else faint += dot(x * 2 + 1, y * 2 + 1, 0.28);
+    const point = `M${x * 2 + 1} ${y * 2 + 1}h0`;
+    if (c === "#") lit += point;
+    else faint += point;
   }));
   return [name, { lit, faint }];
 })) as Record<DotIconName, { lit: string; faint: string }>;
@@ -202,9 +201,9 @@ const PATHS = Object.fromEntries(Object.entries(GRID).map(([name, rows]) => {
 export default function DotIcon({ name, size = 24, className, label }: { name: DotIconName; size?: number; className?: string; label?: string }) {
   const { lit, faint } = PATHS[name];
   return (
-    <svg viewBox="0 0 14 14" width={size} height={size} fill="currentColor" className={className} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true} focusable="false">
-      <path d={faint} opacity={0.35} />
-      <path d={lit} />
+    <svg viewBox="0 0 14 14" width={size} height={size} fill="none" stroke="currentColor" strokeLinecap="round" className={className} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true} focusable="false">
+      <path d={faint} strokeWidth={0.56} opacity={0.35} />
+      <path d={lit} strokeWidth={1.64} />
     </svg>
   );
 }
