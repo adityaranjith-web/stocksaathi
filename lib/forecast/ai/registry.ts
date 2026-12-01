@@ -20,6 +20,17 @@ export function getAiMode(env: Env = process.env): AiMode {
 /** Only plain model names go into the address that is called. Anything else is refused. */
 const MODEL_NAME = /^[a-z0-9][a-z0-9._-]{1,63}$/i;
 
+/**
+ * The Gemini key and model, for jobs other than forecasting (Smart import's item details). Null unless AI is switched
+ * on (AI_MODE) and the provider is Gemini with a key, the same switches as for forecasts.
+ */
+export function getGeminiSettings(env: Env = process.env): { key: string; model: string } | null {
+  if (getAiMode(env) === "off" || (env.AI_FORECASTER ?? "").trim().toLowerCase() !== "gemini") return null;
+  const key = (env.AI_FORECAST_KEY ?? "").trim();
+  const model = (env.AI_GEMINI_MODEL ?? "").trim() || GEMINI_DEFAULT_MODEL;
+  return key && MODEL_NAME.test(model) ? { key, model } : null;
+}
+
 /** The provider to use, or null when AI is off or not set up properly. */
 export function getForecaster(env: Env = process.env): Forecaster | null {
   if (getAiMode(env) === "off") return null;

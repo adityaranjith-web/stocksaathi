@@ -1,4 +1,5 @@
 import type { CalendarDay } from "@/lib/forecast/desk";
+import type { SmartImportPlan, SmartImportResult } from "@/lib/import/types";
 
 export type Role = "owner" | "helper";
 
@@ -89,6 +90,10 @@ export interface Store {
   addSale(itemId: string, qty: number, method: "Quick tap" | "CSV upload", at?: Date): Promise<void>;
   addDelivery(itemId: string, qty: number): Promise<void>;
   importSales(rows: ImportRow[]): Promise<ImportResult>;
+  /** Smart import: may the AI be asked for item details now? (At most 3 uploads a day per shop.) Counts the use. */
+  claimImportAi(): Promise<boolean>;
+  /** Smart import: new distributors and items, and all the sales, saved in one go (all or nothing). */
+  smartImport(plan: SmartImportPlan): Promise<SmartImportResult>;
   createOrder(distributorId: string, lines: { itemId: string; qty: number }[], prepSeconds?: number | null): Promise<{ orderId: string }>;
 
   // Set-up (owner only)

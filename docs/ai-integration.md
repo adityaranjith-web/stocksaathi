@@ -145,3 +145,15 @@ Run it for at least 14 days. Watch **How good is it?**. When it shows **Passed**
 - Per-item or per-category choice of model.
 - A per-shop switch: the AI settings apply to the whole deployment.
 - A daily cost cap beyond the free limit. On the free plan Google stops the calls itself (and the app handles that). On a paid plan each run is about 6 calls per 30 items.
+
+## Smart import (item details from a sales file)
+
+A second, separate use of Gemini (migration 0012, `lib/import/`). It is **not** part of forecasting and never changes an order.
+
+- **When:** an owner uploads a sales file that has item names the shop does not have yet. Nothing is saved until the owner confirms the review screen.
+- **What is sent:** the new item names, and the shop's distributor names with what each supplies. No dates, quantities, shop name, owner, helper, salesman or phone number. A test checks the actual request.
+- **What comes back:** for each name a tidied name, unit, category, suggested distributor and possible duplicate. An entry that misses a field or has a value that is not allowed is dropped.
+- **Switches:** the same `AI_MODE` (not `off`), `AI_FORECASTER=gemini` and `AI_FORECAST_KEY` as above. The key is read only in `registry.ts`.
+- **Limits:** one call per upload for up to 50 names (more names go 50 at a time), 10 seconds for all calls, at most 200 new names, and 3 uploads with AI per shop per day.
+- **If it fails** (off, slow, busy, over a limit, bad answer): the review screen uses the plain names from the file and says "AI suggestions unavailable". The import always works without AI.
+- **Privacy note:** a distributor's name can be a person's name. On Google's free tier the content may be used to improve Google's products (see above).

@@ -2,7 +2,7 @@
 // Short sentences, plain words (CLAUDE.md rule 5).
 
 export const CONTACT_EMAIL = "cakeisgud4u@gmail.com";
-export const LEGAL_UPDATED = "13 November 2026";
+export const LEGAL_UPDATED = "1 December 2026";
 export const GOOGLE_USER_DATA_POLICY_URL = "https://developers.google.com/terms/api-services-user-data-policy";
 
 export const PRIVACY_TITLE = "StockSaathi Privacy Policy";
@@ -52,6 +52,7 @@ export const PRIVACY_SECTIONS: { heading: string; paragraphs: string[] }[] = [
     paragraphs: [
       "Your data is kept in Supabase, in a database in the Seoul region. The app runs on Vercel.",
       "For an optional AI second opinion, forecast data may be sent to Google Gemini. That data is item names, daily sales counts and stock levels. It has no names or emails of people, and no shop name.",
+      "When you upload a sales file with new items, Gemini may get the new item names. It also gets your distributors' names and what they supply. No dates, quantities or phone numbers are sent for this.",
     ],
   },
   {

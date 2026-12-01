@@ -63,7 +63,7 @@ export default async function AiPage() {
         <>
           <Glass blur={false} delay={2} className="space-y-3 p-5">
             <DotLabel>Run a forecast</DotLabel>
-            <p className="text-sm text-ink-2">{lastRun ? `Last run: ${niceDate(lastRun)}.` : "Not run yet."} Each run sends item names and daily unit sales only. No shop, owner, helper or supplier details leave the app.</p>
+            <p className="text-sm text-ink-2">{lastRun ? `Last run: ${niceDate(lastRun)}.` : "Not run yet."} Each run sends item names and daily unit sales only. No shop, owner, helper or supplier details are sent for forecasts. Setting up new items from a sales file also sends your distributor names and what they supply.</p>
             <AiRunButton />
           </Glass>
 

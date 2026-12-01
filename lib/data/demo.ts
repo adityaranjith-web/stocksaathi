@@ -8,6 +8,7 @@ import { addDays, type CalendarDay } from "@/lib/forecast/desk";
 import { asOfDay, daysBetween, todayIST } from "@/lib/dates";
 import { effectiveBusinessDate, MAX_DAYS_AHEAD } from "@/lib/business-day";
 import { splitDuplicates } from "@/lib/csv-dedupe";
+import type { SmartImportPlan, SmartImportResult } from "@/lib/import/types";
 import type {
   AiForecastRow, BusinessDay, CloseDayResult, DeliveryRecord, Distributor, DistributorInput, Helper, ImportResult, ImportRow, Item, ItemInput,
   Me, OpenOrder, OrderRecord, Sale, Shop, Store,
@@ -33,7 +34,7 @@ interface DemoState {
 
 export const DEMO_ROLE_COOKIE = "ss_role";
 
-const g = globalThis as unknown as { __stocksaathiDemo?: DemoState; __stocksaathiTaps?: Set<string> };
+const g = globalThis as unknown as { __stocksaathiDemo?: DemoState; __stocksaathiTaps?: Set<string>; __stocksaathiImportAi?: { day: string; uses: number } };
 
 function load(): DemoState {
   const shift = daysBetween(raw.lastDataDay, asOfDay());
@@ -168,6 +169,40 @@ export const demoStore: Store = {
     const { fresh, duplicates } = splitDuplicates(good, s.sales.filter((x) => x.csv), key);
     for (const f of fresh) s.sales.push({ ...f, csv: true });
     return { saved: fresh.length, duplicates: duplicates.length, errors };
+  },
+  async claimImportAi() {
+    const today = todayIST();
+    const used = (g.__stocksaathiImportAi ??= { day: today, uses: 0 });
+    if (used.day !== today) Object.assign(used, { day: today, uses: 0 });
+    if (used.uses >= 3) return false;
+    used.uses++;
+    return true;
+  },
+  async smartImport(plan: SmartImportPlan): Promise<SmartImportResult> {
+    const s = state();
+    // check everything first: all of it is saved, or nothing
+    for (const d of plan.distributors) if (s.distributors.some((x) => sameName(x.name, d.name))) throw new Error("A distributor with this name already exists.");
+    for (const i of plan.items) {
+      if (s.items.some((x) => sameName(x.name, i.name))) throw new Error("An item with this name already exists.");
+      if (!(i.distributorId ? s.distributors.some((d) => d.id === i.distributorId) : plan.distributors.some((d) => d.ref === i.distributorRef))) throw new Error("Choose a distributor for every item.");
+    }
+    const distributorIds = new Map<string, string>();
+    for (const d of plan.distributors) {
+      const id = `D${s.nextDistributor++}`;
+      s.distributors.push({ id, name: d.name, supplies: "", salesman: "", whatsapp: "", visitDay: "" });
+      distributorIds.set(d.ref, id);
+    }
+    const itemIds = new Map<string, string>();
+    for (const i of plan.items) {
+      const id = `I${s.nextItem++}`;
+      s.items.push({ id, name: i.name, category: i.category, pack: i.pack, price: 0, distributorId: i.distributorId ?? distributorIds.get(i.distributorRef!)!, leadTimeDays: i.leadTimeDays, minSafetyStock: i.minSafetyStock, orderCoverDays: i.orderCoverDays, currentStock: i.stockNow });
+      itemIds.set(i.ref, id);
+    }
+    const rows = plan.sales.map((x) => ({ date: x.date, itemId: x.itemId ?? itemIds.get(x.itemRef!)!, qty: x.qty }));
+    const key = (x: { date: string; itemId: string; qty: number }) => `${x.itemId}|${x.date}|${x.qty}`;
+    const { fresh, duplicates } = splitDuplicates(rows, s.sales.filter((x) => x.csv), key);
+    for (const f of fresh) s.sales.push({ ...f, csv: true }); // as with a normal upload in the demo, stock is not changed
+    return { items: plan.items.length, distributors: plan.distributors.length, sales: fresh.length, duplicates: duplicates.length };
   },
   async createOrder(distributorId, lines, prepSeconds = null) {
     const s = state();

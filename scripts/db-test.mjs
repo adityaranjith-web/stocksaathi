@@ -24,7 +24,7 @@ const DB = "ss_live_test";
 const contractJson = JSON.parse(read("lib/data/db-contract.json"));
 const CONTRACT = Object.fromEntries(Object.entries(contractJson.tables).map(([t, cols]) => [t, Object.keys(cols)]));
 const FUNCTIONS = Object.keys(contractJson.functions);
-const RPC_CALLED_BY_APP = ["claim_invite", "create_shop", "delete_my_account", "close_day", "reset_business_date"];
+const RPC_CALLED_BY_APP = ["claim_invite", "create_shop", "delete_my_account", "close_day", "reset_business_date", "claim_import_ai", "smart_import"];
 // upserts in the app name these conflict columns; each must be a primary key or unique index
 const UPSERT_KEYS = [["model_forecasts", ["item_id", "run_date", "model"]], ["model_scores", ["item_id", "run_date", "model"]], ["final_forecasts", ["item_id", "run_date"]], ["conditions_calendar", ["day"]], ["ai_forecasts", ["item_id", "run_date", "provider"]]];
 
@@ -226,7 +226,7 @@ async function main() {
   await test("D10", "Anonymous visitors cannot read or write any shop data", async () => {
     await as.anon();
     // Either an error (the row-level-security rule calls a function anon may not run) or no rows is fine. Data is not.
-    for (const t of ["shops", "users", "items", "sales", "orders", "order_lines", "deliveries", "distributors", "helper_invites", "model_forecasts", "model_scores", "final_forecasts", "ai_forecasts"]) {
+    for (const t of ["shops", "users", "items", "sales", "orders", "order_lines", "deliveries", "distributors", "helper_invites", "model_forecasts", "model_scores", "final_forecasts", "ai_forecasts", "import_ai_usage"]) {
       let n = 0;
       try { n = (await q(`select count(*)::int n from ${t}`))[0].n; } catch (e) { assert(/permission denied/.test(e.message), `anon read of ${t} failed oddly: ${e.message}`); }
       assert(n === 0, `anon can read ${n} rows of ${t}`);
@@ -722,6 +722,73 @@ async function main() {
     return `A helper reads 0 rows of ${OWNER_ONLY.length} owner-only tables, only their own user row and their own sales; recording a sale and the offline repeat check still work; their snapshot has 30 item names and packs (fastest first) with no price, stock or supplier; the owner reads everything as before.`;
   });
 
+  await test("D28", "Smart import (0012): one transaction creates items, a distributor and all sales; the confirmed stock is set after the history; helpers, other shops and anonymous are refused", async () => {
+    const owner = { id: "a9999999-9999-4999-8999-999999999999", email: "newshop@example.test", name: "New Owner" };
+    const helper = { id: "b9999999-9999-4999-8999-999999999999", email: "newhelper@example.test", name: "New Helper" };
+    await as.admin();
+    for (const p of [owner, helper]) await c.query("insert into auth.users (id, email, raw_user_meta_data) values ($1,$2,$3)", [p.id, p.email, JSON.stringify({ full_name: p.name })]);
+    await as.user(owner);
+    const [{ id: shop }] = await q("select create_shop('Fresh Store','Here',true) id");
+    const days = (await q("select array_agg((current_date - g)::text order by g desc) d from generate_series(1, 20) g"))[0].d;
+    const item = (ref, name, extra = {}) => ({ ref, name, category: "Snacks", pack: "pcs", distributor_ref: "d1", lead_time_days: 2, min_safety_stock: 2, order_cover_days: 7, stock_now: ref === "a" ? 40 : 3, ...extra });
+    const plan = { distributors: [{ ref: "d1", name: "My distributor" }], items: [item("a", "Fresh Biscuit"), item("b", "Fresh Salt")],
+      sales: [...days.map((d) => ({ item_ref: "a", date: d, qty: 9 })), ...days.map((d) => ({ item_ref: "b", date: d, qty: 1 })), { item_ref: "b", date: days[0], qty: 1 }] };
+    const count = async () => (await q("select (select count(*) from items)::int items, (select count(*) from sales)::int sales, (select count(*) from distributors)::int dist"))[0];
+
+    // all or nothing: a bad last row leaves nothing behind
+    await refused("select smart_import($1::jsonb)", [JSON.stringify({ ...plan, sales: [...plan.sales, { item_ref: "a", date: days[0], qty: 0 }] })], /check constraint/);
+    await refused("select smart_import($1::jsonb)", [JSON.stringify({ ...plan, items: [...plan.items, item("c", "No Supplier", { distributor_ref: "nope" })] })], /Choose a distributor/);
+    assert(JSON.stringify(await count()) === JSON.stringify({ items: 0, sales: 0, dist: 0 }), "a failed import left rows behind: " + JSON.stringify(await count()));
+
+    const [{ r }] = await q("select smart_import($1::jsonb) r", [JSON.stringify(plan)]);
+    assert(r.items === 2 && r.distributors === 1 && r.sales === 41 && r.duplicates === 0, "answer: " + JSON.stringify(r)); // two equal rows in one file are both kept
+    const got = await q("select name, current_stock s, price from items order by name");
+    assert(got[0].name === "Fresh Biscuit" && got[0].s === 40 && got[1].s === 3, "the history ate the confirmed stock: " + JSON.stringify(got));
+    assert((await q("select count(*)::int n from sales where entry_method = 'CSV upload' and logged_by = $1", [owner.id]))[0].n === 41, "sales not saved as the owner's upload");
+
+    // the same names again are refused, and rows of an item that is already there are not counted twice
+    await refused("select smart_import($1::jsonb)", [JSON.stringify(plan)], /duplicate key|unique/);
+    const existing = (await q("select id from items where name = 'Fresh Biscuit'"))[0].id;
+    const again = { distributors: [], items: [], sales: days.slice(0, 3).map((d) => ({ item_id: existing, date: d, qty: 9 })) };
+    const [{ r: r2 }] = await q("select smart_import($1::jsonb) r", [JSON.stringify(again)]);
+    assert(r2.sales === 0 && r2.duplicates === 3, "repeated rows were saved again: " + JSON.stringify(r2));
+
+    // a helper, another shop's owner and anonymous
+    await rows("insert into helper_invites (shop_id, email, name) values ($1,$2,'H')", [shop, helper.email]);
+    await as.user(helper);
+    assert((await q("select claim_invite() ok"))[0].ok === true, "helper could not join");
+    await refused("select smart_import($1::jsonb)", [JSON.stringify({ ...plan, items: [item("z", "Helper Item")] })], /Only the owner/);
+    await refused("select claim_import_ai()", [], /Only the owner/);
+    await as.user(people.bala);
+    await refused("select smart_import($1::jsonb)", [JSON.stringify({ distributors: [], items: [], sales: [{ item_id: existing, date: days[0], qty: 5 }] })], /row-level security/);
+    const theirDist = await (async () => { await as.admin(); const d = (await q("select id from distributors where shop_id = $1", [shop]))[0].id; await as.user(people.bala); return d; })();
+    await refused("select smart_import($1::jsonb)", [JSON.stringify({ distributors: [], items: [item("y", "Sneaky", { distributor_ref: null, distributor_id: theirDist })], sales: [] })], /Choose a distributor/);
+    await as.anon();
+    await refused("select smart_import('{}'::jsonb)", [], /permission denied/);
+    await refused("select claim_import_ai()", [], /permission denied/);
+
+    await as.user(owner);
+    await q("select delete_my_account('Fresh Store')");
+    return "A bad row or a missing distributor saved nothing; a good import made 2 items, 1 distributor and 41 sales with the confirmed stock (40 and 3) untouched by the history; repeated rows of an existing item were skipped; a helper, another shop and anonymous were refused.";
+  });
+
+  await test("D29", "AI suggestions for an import: 3 uploads a day per shop; only that shop's owner can see the count; nobody can write it (0012)", async () => {
+    await as.user(people.alice);
+    const got = [];
+    for (let i = 0; i < 5; i++) got.push((await q("select claim_import_ai() ok"))[0].ok);
+    assert(JSON.stringify(got) === JSON.stringify([true, true, true, false, false]), "claims: " + JSON.stringify(got));
+    assert((await q("select uses from import_ai_usage"))[0].uses === 3, "the count should stop at 3");
+    await refused("insert into import_ai_usage (shop_id, day, uses) values ($1, current_date + 1, 0)", [demoShop], /row-level security/);
+    assert((await rows("update import_ai_usage set uses = 0")) === 0, "the owner reset her own count");
+    assert((await rows("delete from import_ai_usage")) === 0, "the owner deleted the count");
+    await as.user(people.bala);
+    assert((await q("select count(*)::int n from import_ai_usage"))[0].n === 0, "another shop sees the count");
+    assert((await q("select claim_import_ai() ok"))[0].ok === true, "another shop's limit is its own");
+    await as.admin();
+    await c.query("delete from import_ai_usage");
+    return "Three claims succeed, the fourth and fifth do not; the count cannot be changed through the API; a second shop sees none of it and has its own limit.";
+  });
+
   await test("D16", "Delete my account: owner only, must type the shop name, removes the whole shop, helpers and sign-ins, and nothing of any other shop", async () => {
     // give Bala's shop everything: a helper (claimed), an unclaimed invite, orders, deliveries, sales, AI forecasts
     await as.user(people.bala);
@@ -795,7 +862,7 @@ async function main() {
 }
 
 function report() {
-  results.sort((a, b) => parseInt(a.id.slice(1), 10) - parseInt(b.id.slice(1), 10)); // D1, D2, ... D25
+  results.sort((a, b) => parseInt(a.id.slice(1), 10) - parseInt(b.id.slice(1), 10)); // D1, D2, ... D29
   const lines = ["| ID | Live-mode database check | Result | Evidence |", "|---|---|---|---|"];
   for (const r of results) lines.push(`| ${r.id} | ${r.title} | **${r.status}** | ${r.evidence.replace(/\|/g, "/").replace(/\n/g, " ")} |`);
   const fails = results.filter((r) => r.status === "FAIL").length;

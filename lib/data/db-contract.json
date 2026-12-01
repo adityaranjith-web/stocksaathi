@@ -114,6 +114,11 @@
       "email": "0003",
       "name": "0003"
     },
+    "import_ai_usage": {
+      "shop_id": "0012",
+      "day": "0012",
+      "uses": "0012"
+    },
     "ai_forecasts": {
       "shop_id": "0003",
       "item_id": "0003",
@@ -137,6 +142,8 @@
     "daily_sales": "0006",
     "shop_snapshot": "0006",
     "close_day": "0008",
-    "reset_business_date": "0008"
+    "reset_business_date": "0008",
+    "claim_import_ai": "0012",
+    "smart_import": "0012"
   }
 }
