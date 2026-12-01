@@ -9,6 +9,8 @@ export const DEFAULTS = { averageDays: 14, stockCoverDays: 7, leadTimeDays: 2, m
 export const MAX_NEW_ITEMS = 200;
 export const MY_DISTRIBUTOR = "My distributor";
 export const AI_UNAVAILABLE = "AI suggestions unavailable";
+/** "1 sale", "2 sales": for the counts shown on screen. */
+export const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** One new item as the review screen first shows it. */
 export interface ReviewItem {

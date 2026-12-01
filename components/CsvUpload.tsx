@@ -6,7 +6,7 @@ import Button from "@/components/ui/Button";
 import DotIcon from "@/components/ui/DotIcon";
 import { DotLabel } from "@/components/ui/DotText";
 import SmartImportReview, { type Done } from "@/components/SmartImportReview";
-import type { Review } from "@/lib/import/types";
+import { count, type Review } from "@/lib/import/types";
 
 type Result = { saved: number; duplicates?: number; errors: { line: number; issue: string }[] };
 
@@ -51,8 +51,8 @@ export default function CsvUpload({ emptyShop = false }: { emptyShop?: boolean }
     <Glass as="section" blur={false} className="space-y-2 p-4">
       {done && (
         <div role="status" className="space-y-2">
-          <p className="flex items-start gap-2 font-semibold"><DotIcon name="check" size={18} />{done.items} items added, {done.sales} sales imported, forecast ready</p>
-          {done.duplicates > 0 && <p className="text-sm">{done.duplicates} rows were already saved before, so they were skipped.</p>}
+          <p className="flex items-start gap-2 font-semibold"><DotIcon name="check" size={18} />{count(done.items, "item")} added, {count(done.sales, "sale")} imported, forecast ready</p>
+          {done.duplicates > 0 && <p className="text-sm">{count(done.duplicates, "row")} already saved before, so skipped.</p>}
           <Button href="/reorder" full icon="reorder">Open Reorder today</Button>
         </div>
       )}

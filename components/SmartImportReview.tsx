@@ -4,7 +4,7 @@ import Glass from "@/components/ui/Glass";
 import Button from "@/components/ui/Button";
 import Field, { FormMessage } from "@/components/ui/Field";
 import NumberInput from "@/components/ui/NumberInput";
-import { AI_UNAVAILABLE, CATEGORIES, DEFAULTS, MY_DISTRIBUTOR, UNITS, type ImportDecision, type Review } from "@/lib/import/types";
+import { AI_UNAVAILABLE, CATEGORIES, DEFAULTS, MY_DISTRIBUTOR, UNITS, count, type ImportDecision, type Review } from "@/lib/import/types";
 
 // Smart import: the owner checks the new items found in a sales file. Nothing is saved until they confirm.
 
@@ -65,7 +65,7 @@ export default function SmartImportReview({ csv, review, onDone, onCancel }: { c
         <p className="text-sm text-ink-2">Check each one. Nothing is saved until you tap Add items and import sales.</p>
         {!review.aiUsed && <p role="status" className="text-sm font-semibold">{AI_UNAVAILABLE}. The details below come from your file.</p>}
         {review.aiUsed && <p className="text-xs text-ink-2">Names, units and categories are suggestions from Google Gemini. Only item names and your distributor names were sent.</p>}
-        {review.existingRows > 0 && <p className="text-sm">{review.existingRows} sales are for items you already have. They will be added too.</p>}
+        {review.existingRows > 0 && <p className="text-sm">{count(review.existingRows, "sale")} for items you already have will be added too.</p>}
         {review.errors.length > 0 && (
           <ul role="alert" className="glass-alert mt-2 max-h-40 space-y-1 overflow-auto rounded-[16px] border p-3 text-sm font-semibold">
             {review.errors.map((e, i) => <li key={i}>Row {e.line}: {e.issue}</li>)}
@@ -98,7 +98,7 @@ export default function SmartImportReview({ csv, review, onDone, onCancel }: { c
           <Glass key={item.key} as="section" blur={false} className="space-y-3 p-4" aria-label={item.name}>
             <div>
               <h3 className="font-bold leading-tight">{item.name}</h3>
-              <p className="text-xs text-ink-2">Sold about {item.avgPerDay < 10 ? item.avgPerDay.toFixed(1) : Math.round(item.avgPerDay)} per day · {item.historyDays} days of sales</p>
+              <p className="text-xs text-ink-2">Sold about {item.avgPerDay < 10 ? item.avgPerDay.toFixed(1) : Math.round(item.avgPerDay)} per day · {count(item.historyDays, "day")} of sales</p>
               {item.variants.length > 1 && <p className="text-xs text-ink-2">Written as: {item.variants.join(", ")}</p>}
             </div>
             {canAsk && r.sameAs === "ask" && (
