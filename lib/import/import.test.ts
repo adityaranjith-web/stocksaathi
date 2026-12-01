@@ -84,6 +84,17 @@ describe("checking the AI's answer", () => {
     const got = parseSuggestions([missing, entry(names[1])], names, suppliers);
     expect([...got.keys()]).toEqual([names[1]]);
   });
+  it("counts a sized item in packs, so the order never reads \"1kg kg x 35\"; loose goods keep kg or L", () => {
+    const unitFor = (name: string, unit: string) => parseSuggestions([entry(name, { unit })], [name], suppliers).get(name)?.unit;
+    for (const sized of ["Basmati Rice 1kg", "Atta 5 KG", "Groundnut Oil 1L", "Curd 400g", "Milk 500ml"]) {
+      expect(unitFor(sized, "kg"), sized).toBe("pack");
+      expect(unitFor(sized, "L"), sized).toBe("pack");
+      expect(unitFor(sized, "pcs"), sized).toBe("pcs");
+    }
+    expect(unitFor("Loose Rice", "kg")).toBe("kg");
+    expect(unitFor("Coconut Oil Loose", "L")).toBe("L");
+    expect(unitFor("7 Up Lemon", "L")).toBe("L");
+  });
 });
 
 describe("what is sent to Gemini, and how it fails", () => {
