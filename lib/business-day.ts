@@ -11,8 +11,6 @@ import type { Sale } from "@/lib/data/types";
 
 /** A day with fewer sales than this (in the demo shop) may be filled with sample sales. */
 export const SAMPLE_MIN_SALES = 5;
-/** The nightly job keeps the demo shop's days filled up to this date. After it, nothing is added. */
-export const SAMPLE_FILL_UNTIL = "2026-11-27";
 /** The business date may be at most this many days ahead of the real date. */
 export const MAX_DAYS_AHEAD = 60;
 /** How many past days the sample pattern is learned from. */
@@ -106,11 +104,12 @@ export function gapDays(sales: Pick<Sale, "date">[], asOf: string, minSales = SA
 }
 
 /**
- * The sample sales that fill every thin day up to asOf (never after fillUntil). Days are filled oldest first, so a later
- * day learns from the earlier ones. Returns only the new rows.
+ * The sample sales that fill every thin day up to asOf. There is no end date: the nightly job keeps the demo shop filled
+ * every day (it is only ever called for the demo shop). fillUntil, when given, stops earlier. Days are filled oldest
+ * first, so a later day learns from the earlier ones. Returns only the new rows.
  */
 export function fillGaps(args: { sales: Pick<Sale, "date" | "itemId" | "qty">[]; itemIds: string[]; asOf: string; fillUntil?: string }): { date: string; itemId: string; qty: number }[] {
-  const until = args.fillUntil ?? SAMPLE_FILL_UNTIL;
+  const until = args.fillUntil ?? args.asOf;
   const all = [...args.sales];
   const added: { date: string; itemId: string; qty: number }[] = [];
   for (const d of gapDays(all, args.asOf)) {

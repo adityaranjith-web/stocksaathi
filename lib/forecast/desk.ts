@@ -44,6 +44,12 @@ export interface ItemInput {
 export interface SalesSeries {
   dates: string[];
   qty: number[];
+  /**
+   * noData[i] = true: the WHOLE shop recorded no sale on dates[i] (closed, or sales not recorded). That day is "no data",
+   * not zero sales, so it is left out of every average and of model scoring. A day when the shop sold other things but
+   * not this item is a real zero and stays in. Missing: every day has data.
+   */
+  noData?: boolean[];
 }
 
 // ---------- date helpers (UTC, YYYY-MM-DD) ----------
@@ -70,6 +76,21 @@ export function tagOf(date: string, calendar: Map<string, CalendarDay>): DayTag 
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 
+/** True when the shop recorded sales on day index i (see SalesSeries.noData). */
+export function hasData(s: SalesSeries, i: number): boolean {
+  return !s.noData?.[i];
+}
+/** Sales of the last `count` days WITH data before day index k, oldest first. Days with no data are passed over. */
+export function lastDataDays(s: SalesSeries, k: number, count: number): number[] {
+  const out: number[] = [];
+  for (let j = Math.min(k, s.qty.length) - 1; j >= 0 && out.length < count; j--) if (hasData(s, j)) out.push(s.qty[j]);
+  return out.reverse();
+}
+/** How many days of the series have no data (the shop recorded no sale at all). */
+export function noDataDays(s: SalesSeries): number {
+  return s.noData ? s.noData.filter(Boolean).length : 0;
+}
+
 // ---------- the five models ----------
 // Each model forecasts sales on day index t using only known days before t (and before the end of the series).
 function known(series: SalesSeries, t: number) {
@@ -77,22 +98,19 @@ function known(series: SalesSeries, t: number) {
 }
 
 function m1(s: SalesSeries, t: number) {
-  const k = known(s, t);
-  return mean(s.qty.slice(Math.max(0, k - 7), k));
+  return mean(lastDataDays(s, known(s, t), 7));
 }
 function m2(s: SalesSeries, t: number) {
-  const k = known(s, t);
-  return mean(s.qty.slice(Math.max(0, k - 28), k));
+  return mean(lastDataDays(s, known(s, t), 28));
 }
 function m3(s: SalesSeries, t: number) {
   const k = known(s, t);
   const vals: number[] = [];
-  for (let j = t - 7; j >= 0 && vals.length < 4; j -= 7) if (j < k) vals.push(s.qty[j]);
+  for (let j = t - 7; j >= 0 && vals.length < 4; j -= 7) if (j < k && hasData(s, j)) vals.push(s.qty[j]);
   return vals.length ? mean(vals) : m2(s, t);
 }
 function m4(s: SalesSeries, t: number) {
-  const k = known(s, t);
-  const xs = s.qty.slice(Math.max(0, k - 28), k);
+  const xs = lastDataDays(s, known(s, t), 28);
   if (!xs.length) return 0;
   let level = xs[0];
   for (const x of xs.slice(1)) level = SETTINGS.smoothingAlpha * x + (1 - SETTINGS.smoothingAlpha) * level;
@@ -106,7 +124,7 @@ function m5(s: SalesSeries, t: number, cal: Map<string, CalendarDay>) {
   const tag = tagOf(target, cal);
   const k = known(s, t);
   const vals: number[] = [];
-  for (let j = k - 1; j >= Math.max(0, k - 56); j--) if (tagOf(s.dates[j], cal) === tag) vals.push(s.qty[j]);
+  for (let j = k - 1; j >= Math.max(0, k - 56); j--) if (hasData(s, j) && tagOf(s.dates[j], cal) === tag) vals.push(s.qty[j]);
   return vals.length >= 2 ? mean(vals) : m2(s, t);
 }
 
@@ -127,11 +145,10 @@ export function predict(model: ModelId, s: SalesSeries, t: number, cal: Map<stri
 
 // ---------- step 3: check first (score each model on recent real sales) ----------
 export function scoreModel(model: ModelId, s: SalesSeries, cal: Map<string, CalendarDay>): number {
-  const n = s.qty.length;
-  const start = Math.max(1, n - SETTINGS.scoreDays);
-  const misses: number[] = [];
-  for (let t = start; t < n; t++) misses.push(Math.abs(predict(model, s, t, cal) - s.qty[t]));
-  return mean(misses);
+  // The last 14 days WITH data: a day the shop recorded nothing is not a miss of the model.
+  const days: number[] = [];
+  for (let t = s.qty.length - 1; t >= 1 && days.length < SETTINGS.scoreDays; t--) if (hasData(s, t)) days.push(t);
+  return mean(days.reverse().map((t) => Math.abs(predict(model, s, t, cal) - s.qty[t])));
 }
 
 // ---------- step 4: blend ----------
@@ -229,6 +246,8 @@ export interface DeskResult {
   avg28: number;
   soldLast14: number;
   guardRail: boolean;
+  /** Days left out because the whole shop recorded no sale (see SalesSeries.noData). */
+  skippedDays: number;
   decision: Decision;
 }
 
@@ -237,7 +256,9 @@ export function runDesk(item: ItemInput, s: SalesSeries, calendarDays: CalendarD
   const n = s.qty.length;
   const horizon = item.leadTimeDays + item.orderCoverDays;
   const avg28 = m2(s, n);
-  const soldLast14 = s.qty.slice(Math.max(0, n - 14)).reduce((a, b) => a + b, 0);
+  const soldLast14 = lastDataDays(s, n, 14).reduce((a, b) => a + b, 0); // the last 14 days with data
+  const skippedDays = noDataDays(s);
+  const dataDays = n - skippedDays;
   const notes: string[] = [];
 
   const horizonForecast = (m: ModelId) => {
@@ -250,7 +271,7 @@ export function runDesk(item: ItemInput, s: SalesSeries, calendarDays: CalendarD
   // Condition gate (BR5)
   let active: ModelId[] = MODEL_IDS;
   let forcedLow = false;
-  if (n < SETTINGS.minHistoryDays) {
+  if (dataDays < SETTINGS.minHistoryDays) {
     active = ["M2"]; forcedLow = true; notes.push(`New item: under ${SETTINGS.minHistoryDays} days of sales, so only the steady average is used`);
   } else if (avg28 < SETTINGS.slowSellerPerDay) {
     active = ["M2"]; forcedLow = true; notes.push("Slow seller: under 1 sale a day, so only the steady average is used");
@@ -270,7 +291,8 @@ export function runDesk(item: ItemInput, s: SalesSeries, calendarDays: CalendarD
     forecast = SETTINGS.guardRailMultiple * avg28; guardRail = true;
     notes.push("Forecast was more than double the 28-day average with no event marked: capped, please check");
   }
+  if (skippedDays > 0) notes.push(skippedDays === 1 ? "1 day with no data was skipped (no sales at all in the shop that day)" : `${skippedDays} days with no data were skipped (no sales at all in the shop on those days)`);
   const confidence: Confidence = forcedLow ? "Low" : confidenceOf(forecast, b.spread);
   const decision = decide(item, forecast, b.spread, soldLast14);
-  return { itemId: item.itemId, forecast, spread: b.spread, confidence, members: b.members, notes, avg28, soldLast14, guardRail, decision };
+  return { itemId: item.itemId, forecast, spread: b.spread, confidence, members: b.members, notes, avg28, soldLast14, guardRail, skippedDays, decision };
 }

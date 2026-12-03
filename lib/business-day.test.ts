@@ -5,7 +5,7 @@ import { daysBetween, todayIST } from "@/lib/dates";
 import { computeShopDesk } from "@/lib/desk-service";
 import { demoStore } from "@/lib/data/demo";
 import { runNightly, type NightlyDb, type ShopData } from "@/lib/nightly";
-import { asOfFor, effectiveBusinessDate, fillGaps, gapDays, SAMPLE_FILL_UNTIL, SAMPLE_MIN_SALES, sampleSalesForDay } from "./business-day";
+import { asOfFor, effectiveBusinessDate, fillGaps, gapDays, SAMPLE_MIN_SALES, sampleSalesForDay } from "./business-day";
 import type { Item, Sale } from "@/lib/data/types";
 
 // The Session 6 demo data, moved so that it ends on 10 Nov 2026, like the real demo shop's sample sales.
@@ -15,6 +15,8 @@ const items: Item[] = raw.items.map((i) => ({ ...i }));
 const itemIds = items.map((i) => i.id);
 const base: Sale[] = raw.sales.map(([date, itemId, qty]) => ({ date: addDays(date as string, shift), itemId: itemId as string, qty: qty as number }));
 const nameOf = (id: string) => items.find((i) => i.id === id)!.name;
+/** A night well past the old 27 Nov cut-off: the demo shop must still be filled. */
+const LATER = "2026-12-10";
 const SLOW = ["Premium Basmati Rice", "Room Freshener Spray", "Coconut Hair Oil"];
 
 describe("the business date", () => {
@@ -85,15 +87,22 @@ describe("gaps in the sales history", () => {
     expect(gapDays([], "2026-11-13")).toEqual([]);
     expect(SAMPLE_MIN_SALES).toBe(5);
   });
-  it("never fills after the cut-off date", () => {
+  it("has no end date: fills every thin day up to asOf, also after 27 Nov 2026", () => {
     const rows = fillGaps({ sales: base, itemIds, asOf: "2026-12-05" });
-    expect(Math.max(...rows.map((r) => r.date.localeCompare(SAMPLE_FILL_UNTIL)))).toBeLessThanOrEqual(0);
-    expect(rows.some((r) => r.date > SAMPLE_FILL_UNTIL)).toBe(false);
-    expect(rows.some((r) => r.date === SAMPLE_FILL_UNTIL)).toBe(true);
+    expect(rows.some((r) => r.date === "2026-12-05")).toBe(true);
+    expect(rows.some((r) => r.date > "2026-12-05")).toBe(false);
+    for (const d of ["2026-11-28", "2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02"]) {
+      expect(rows.filter((r) => r.date === d).length, d).toBeGreaterThanOrEqual(SAMPLE_MIN_SALES);
+    }
+  });
+  it("a fillUntil, when given, still stops earlier", () => {
+    const rows = fillGaps({ sales: base, itemIds, asOf: "2026-12-05", fillUntil: "2026-11-27" });
+    expect(rows.some((r) => r.date > "2026-11-27")).toBe(false);
+    expect(rows.some((r) => r.date === "2026-11-27")).toBe(true);
   });
 });
 
-describe("the demo shop never has a zero-sales gap, night after night until 27 Nov", () => {
+describe("the demo shop never has a zero-sales gap, night after night (no end date)", () => {
   // A stateful pretend database with the demo shop (sample shop) and a normal shop that has the same gap.
   function database() {
     const shops: Record<string, { sampleShop: boolean; sales: Sale[] }> = {
@@ -115,9 +124,9 @@ describe("the demo shop never has a zero-sales gap, night after night until 27 N
   }
   const perDay = (sales: Sale[]) => { const m = new Map<string, number>(); for (const s of sales) m.set(s.date, (m.get(s.date) ?? 0) + 1); return m; };
 
-  it("every night from 12 Nov to 27 Nov leaves no day without sales in the demo shop", async () => {
+  it("every night from 12 Nov to 10 Dec leaves no day without sales in the demo shop", async () => {
     const { db, shops } = database();
-    for (let run = addDays(LAST, 1); run <= SAMPLE_FILL_UNTIL; run = addDays(run, 1)) {
+    for (let run = addDays(LAST, 1); run <= LATER; run = addDays(run, 1)) {
       const summary = await runNightly(db, run);
       expect(summary.failedShops).toBe(0);
       const counts = perDay(shops.DEMO.sales);
@@ -140,13 +149,14 @@ describe("the demo shop never has a zero-sales gap, night after night until 27 N
     expect(shops.OTHER.sales).toHaveLength(base.length);
     expect(new Set(sampleCalls)).toEqual(new Set(["DEMO"]));
   });
-  it("after 27 Nov nothing is added any more", async () => {
+  it("keeps going after 27 Nov: a night that missed 28 Nov to 2 Dec fills all of those days", async () => {
     const { db, shops } = database();
-    for (let run = addDays(LAST, 1); run <= SAMPLE_FILL_UNTIL; run = addDays(run, 1)) await runNightly(db, run);
-    const before = shops.DEMO.sales.length;
-    const s = await runNightly(db, addDays(SAMPLE_FILL_UNTIL, 1));
-    expect(s.sampleSales).toBe(0);
-    expect(shops.DEMO.sales).toHaveLength(before);
+    for (let run = addDays(LAST, 1); run <= "2026-11-27"; run = addDays(run, 1)) await runNightly(db, run);
+    const s = await runNightly(db, "2026-12-02"); // the job did not fill 28 Nov to 2 Dec: the next night catches up
+    expect(s.sampleSales).toBeGreaterThan(0);
+    const counts = perDay(shops.DEMO.sales);
+    for (let d = "2026-11-28"; d <= "2026-12-02"; d = addDays(d, 1)) expect(counts.get(d) ?? 0, d).toBeGreaterThanOrEqual(SAMPLE_MIN_SALES);
+    expect(shops.OTHER.sales).toHaveLength(base.length); // never another shop
   });
   it("running the same night twice adds nothing the second time", async () => {
     const { db } = database();

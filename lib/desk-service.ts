@@ -8,7 +8,13 @@ import { applyAiBlend } from "@/lib/forecast/ai/apply";
 
 const LOOKBACK_DAYS = 56;
 
+/**
+ * One item's daily sales, oldest first, up to asOf. `sales` must be the WHOLE shop's sales: a day on which the shop
+ * recorded no sale at all is marked noData (closed or not recorded), so the Forecast Desk skips it instead of reading
+ * it as zero sales. A day when the shop sold other things but not this item is a real zero.
+ */
 export function buildSeries(itemId: string, sales: { date: string; itemId: string; qty: number }[], asOf: string): SalesSeries {
+  const shopDays = new Set(sales.map((s) => s.date));
   const mine = sales.filter((s) => s.itemId === itemId && s.date <= asOf);
   const first = mine.reduce((m, s) => (s.date < m ? s.date : m), asOf);
   const start = first > addDays(asOf, -(LOOKBACK_DAYS - 1)) ? first : addDays(asOf, -(LOOKBACK_DAYS - 1));
@@ -16,7 +22,7 @@ export function buildSeries(itemId: string, sales: { date: string; itemId: strin
   for (const s of mine) if (s.date >= start) byDate.set(s.date, (byDate.get(s.date) ?? 0) + s.qty);
   const dates: string[] = [];
   for (let d = start; d <= asOf; d = addDays(d, 1)) dates.push(d);
-  return { dates, qty: dates.map((d) => byDate.get(d) ?? 0) };
+  return { dates, qty: dates.map((d) => byDate.get(d) ?? 0), noData: dates.map((d) => !shopDays.has(d)) };
 }
 
 /**
