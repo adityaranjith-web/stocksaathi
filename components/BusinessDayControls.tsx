@@ -88,7 +88,7 @@ export default function BusinessDayControls({ today, next, simulated, sampleShop
       {step === "back" && (
         <>
           <p className="text-sm font-semibold">Go back to the real date?</p>
-          <p className="text-sm text-ink-2">Sample sales and forecasts for today and later are removed. Real sales are kept.</p>
+          <p className="text-sm text-ink-2">All sales for days after the real date are removed, real and sample, and their stock is put back. Forecasts for those days go too. Real sales up to the real date are kept.</p>
           <Button full onClick={backToReal} disabled={busy}>{busy ? "Going back…" : "Yes, go back"}</Button>
           <Button full variant="ghost" onClick={() => setStep("idle")} disabled={busy}>Not now</Button>
         </>
