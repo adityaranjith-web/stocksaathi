@@ -21,7 +21,7 @@ describe("Privacy Policy (the public page Google asks for)", () => {
     const who = heading(PRIVACY_SECTIONS, "Who we are");
     expect(who).toContain("Group 3, Section 1, PGDM, Great Lakes Institute of Management, Chennai");
     expect(who).toContain(CONTACT_EMAIL);
-    expect(CONTACT_EMAIL).toBe("cakeisgud4u@gmail.com");
+    expect(CONTACT_EMAIL).toBe("adityaranjith.dm281004@greatlakes.edu.in");
   });
   it("says Google sign-in gives name and email only, and nothing else from Google is used", () => {
     const t = heading(PRIVACY_SECTIONS, "What we collect from Google sign-in");
