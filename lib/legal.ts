@@ -1,7 +1,7 @@
 // The words of the public Privacy Policy and Terms of Service, kept in one place so a test can check them.
 // Short sentences, plain words (CLAUDE.md rule 5).
 
-export const CONTACT_EMAIL = "cakeisgud4u@gmail.com";
+export const CONTACT_EMAIL = "adityaranjith.dm281004@greatlakes.edu.in";
 export const LEGAL_UPDATED = "1 December 2026";
 export const GOOGLE_USER_DATA_POLICY_URL = "https://developers.google.com/terms/api-services-user-data-policy";
 
