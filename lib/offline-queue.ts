@@ -5,7 +5,11 @@
 // (see addSale), so a second send of the same sale changes nothing. On top of that, only one sender at a time works through
 // the queue where the browser allows it. Pure functions over a small storage, so they can be tested.
 
-export interface Pending { itemId: string; qty: number; id?: string; ts?: number }
+export interface Pending {
+  itemId: string; qty: number; id?: string; ts?: number;
+  /** Undo window (Sell screen): the sale is not sent before this moment (ms), so Undo can still take it back. */
+  holdUntil?: number;
+}
 export interface QueueStorage { read(): Pending[]; write(q: Pending[]): void }
 
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -31,7 +35,26 @@ export function enqueue(st: QueueStorage, p: { itemId: string; qty: number }, no
   return q.length;
 }
 
-export function waiting(st: QueueStorage): number { return st.read().length; }
+/**
+ * A sale just tapped on the Sell screen. It is kept on the phone (so closing the page never loses it) and is not sent
+ * until holdMs has passed: in that time Undo removes it, and it never reaches the database. Returns its id.
+ */
+export function holdSale(st: QueueStorage, p: { itemId: string; qty: number }, holdMs: number, now: number = Date.now()): string {
+  const id = newId();
+  st.write([...load(st), { ...p, id, ts: tapTime(now), holdUntil: now + holdMs }]);
+  return id;
+}
+
+/** Undo: takes a sale back if it has not been sent yet. Returns false when it was already sent (too late). */
+export function cancelSale(st: QueueStorage, id: string): boolean {
+  const q = st.read();
+  if (!q.some((p) => p.id === id)) return false;
+  st.write(q.filter((p) => p.id !== id));
+  return true;
+}
+
+/** Sales waiting for the network. A sale still inside its Undo window is not counted: it is not waiting, it is new. */
+export function waiting(st: QueueStorage, now: number = Date.now()): number { return st.read().filter((p) => !(p.holdUntil && p.holdUntil > now)).length; }
 
 const finish = (st: QueueStorage, id: string) => st.write(st.read().filter((p) => p.id !== id));
 
@@ -48,11 +71,14 @@ export function browserLock<T>(fn: () => Promise<T>): Promise<T> {
 export async function flushQueue(
   st: QueueStorage,
   send: (p: Pending) => Promise<void>,
-  opts: { lock?: <T>(fn: () => Promise<T>) => Promise<T> } = {},
+  opts: { lock?: <T>(fn: () => Promise<T>) => Promise<T>; now?: () => number } = {},
 ): Promise<void> {
   const lock = opts.lock ?? browserLock;
+  const now = opts.now ?? Date.now;
   await lock(async () => {
     for (const p of load(st)) {
+      if (p.holdUntil && p.holdUntil > now()) continue; // still inside its Undo window: sent by a later flush
+      if (!st.read().some((x) => x.id === p.id)) continue; // taken back with Undo (or sent by another page) meanwhile
       try { await send(p); finish(st, p.id!); } catch { /* stays in the queue */ }
     }
   });

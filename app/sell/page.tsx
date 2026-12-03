@@ -19,8 +19,8 @@ export default async function SellPage() {
     <div>
       <h1 className="mb-1 text-2xl font-bold">Record a sale</h1>
       <p className="mb-4 text-sm text-ink-2">{SCREEN_HELP.sell}</p>
-      {/* A helper sees item names and pack sizes only (BRD section 7). The price is not even sent to their phone. */}
-      <SellGrid items={sorted.map((i) => ({ id: i.id, name: i.name, pack: i.pack, price: me?.role === "owner" ? i.price : null }))} />
+      {/* A helper sees item names and pack sizes only (BRD section 7). Price and stock are not even sent to their phone. */}
+      <SellGrid items={sorted.map((i) => ({ id: i.id, name: i.name, pack: i.pack, price: me?.role === "owner" ? i.price : null, stock: me?.role === "owner" ? i.currentStock : null }))} />
     </div>
   );
 }

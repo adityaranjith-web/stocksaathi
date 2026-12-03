@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enqueue, flushQueue, tapTime, waiting, type Pending, type QueueStorage } from "./offline-queue";
+import { cancelSale, enqueue, flushQueue, holdSale, tapTime, waiting, type Pending, type QueueStorage } from "./offline-queue";
 
 /** A phone's storage that two pages (or two senders) share. */
 function memory(initial: Pending[] = []): QueueStorage & { data: Pending[] } {
@@ -71,5 +71,42 @@ describe("sales saved on the phone while offline (FR1): each sale is recorded on
     expect(new Set(st.data.map((p) => p.ts)).size).toBe(2);
     expect(new Set(st.data.map((p) => p.id)).size).toBe(2);
     expect(tapTime(5000)).toBeGreaterThan(5000);
+  });
+});
+
+describe("Undo on the Sell screen: a sale waits 5 seconds on the phone before it is sent", () => {
+  const T = 1_000_000;
+  it("inside the 5 seconds nothing is sent, and Undo takes it back: the database never sees it", async () => {
+    const st = memory(); const srv = server();
+    const id = holdSale(st, { itemId: "milk", qty: 5 }, 5000, T);
+    await flushQueue(st, srv.send, { lock: noLock, now: () => T + 1000 });
+    expect(srv.requests).toBe(0);
+    expect(waiting(st, T + 1000)).toBe(0); // not "waiting for network": it is just new
+    expect(cancelSale(st, id)).toBe(true);
+    await flushQueue(st, srv.send, { lock: noLock, now: () => T + 9000 });
+    expect(srv.saved).toEqual([]);
+    expect(st.data).toEqual([]);
+  });
+  it("after the 5 seconds it is sent once, with its tap time; Undo is then too late", async () => {
+    const st = memory(); const srv = server();
+    const id = holdSale(st, { itemId: "milk", qty: 5 }, 5000, T);
+    await flushQueue(st, srv.send, { lock: noLock, now: () => T + 5001 });
+    expect(srv.saved).toEqual([5]);
+    expect(cancelSale(st, id)).toBe(false);
+  });
+  it("Undo of one sale leaves the others alone", async () => {
+    const st = memory(); const srv = server();
+    const a = holdSale(st, { itemId: "milk", qty: 5 }, 5000, T);
+    holdSale(st, { itemId: "bread", qty: 2 }, 5000, T);
+    cancelSale(st, a);
+    await flushQueue(st, srv.send, { lock: noLock, now: () => T + 6000 });
+    expect(srv.saved).toEqual([2]);
+  });
+  it("a held sale that fails to send stays on the phone (never lost) and then counts as waiting for network", async () => {
+    const st = memory();
+    holdSale(st, { itemId: "milk", qty: 1 }, 5000, T);
+    await flushQueue(st, async () => { throw new Error("offline"); }, { lock: noLock, now: () => T + 6000 });
+    expect(st.data).toHaveLength(1);
+    expect(waiting(st, T + 6000)).toBe(1);
   });
 });
