@@ -48,7 +48,7 @@ The full guide is **`docs/live-setup.md`**. In short:
 6. **Public link.** Merge the branch into `main` by pull request (that makes a Production deployment) and turn Vercel Authentication off. Steps: `docs/live-setup.md`, section 9.
 7. **AI second opinion** (optional, off by default). `AI_MODE=shadow`, `AI_FORECASTER=gemini` and `AI_FORECAST_KEY` (a free Google Gemini key, secret). It is saved nightly and shown on Why this number; it never changes an order until it passes the checks. If the AI fails or the free limit is reached, the app carries on with the Forecast Desk and shows no error. See `docs/ai-integration.md`.
 
-8. **Shop date and Close the day** (owner on the product team). Home shows the shop's own date. **Close the day** makes today's sales final, moves the shop to the next day and runs the Forecast Desk again at once; **Back to real date** undoes the simulation. The demo shop (only) can fill a thin day with labelled sample sales, and the nightly job keeps it free of zero-sales gaps until 27 Nov 2026. See `docs/live-setup.md`, section 10.
+8. **Shop date and Close the day** (owner on the product team). Home shows the shop's own date. **Close the day** makes today's sales final, moves the shop to the next day and runs the Forecast Desk again at once; **Back to real date** undoes the simulation. The demo shop (only) can fill a thin day with labelled sample sales, and the nightly job keeps it free of zero-sales gaps every night. See `docs/live-setup.md`, section 10.
 
 ## How the Forecast Desk works
 

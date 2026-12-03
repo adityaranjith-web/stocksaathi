@@ -2,7 +2,7 @@
 // 1. Out-of-stock item-days on the top 20 items.
 // 2. Forecast error of the blend against the plain 28-day average (model M2).
 // 3. Rupee value of slow stock.
-import { addDays, blend, MODEL_IDS, predict, scoreModel, SETTINGS, type CalendarDay, type SalesSeries } from "@/lib/forecast/desk";
+import { addDays, blend, hasData, lastDataDays, MODEL_IDS, predict, scoreModel, SETTINGS, type CalendarDay, type SalesSeries } from "@/lib/forecast/desk";
 
 export interface DatedQty { date: string; itemId: string; qty: number }
 
@@ -75,10 +75,11 @@ export function walkForwardError(series: SalesSeries, calendarDays: CalendarDay[
   const n = series.qty.length;
   let blendSum = 0, simpleSum = 0, tested = 0;
   for (let t = Math.max(SETTINGS.minHistoryDays, n - testDays); t < n; t++) {
-    const past: SalesSeries = { dates: series.dates.slice(0, t), qty: series.qty.slice(0, t) };
+    if (!hasData(series, t)) continue; // the shop recorded nothing that day: nothing to compare with
+    const past: SalesSeries = { dates: series.dates.slice(0, t), qty: series.qty.slice(0, t), noData: series.noData?.slice(0, t) };
     const simple = predict("M2", past, t, cal);
-    const recent = past.qty.slice(-28);
-    const avg28 = recent.reduce((a, b) => a + b, 0) / recent.length;
+    const recent = lastDataDays(past, t, 28);
+    const avg28 = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 0;
     let blended = simple;
     if (avg28 >= SETTINGS.slowSellerPerDay) {
       const members = MODEL_IDS.map((m) => ({ model: m, forecast: predict(m, past, t, cal), mae: scoreModel(m, past, cal) }));
