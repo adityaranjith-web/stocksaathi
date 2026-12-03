@@ -6,6 +6,7 @@ import { addDays } from "@/lib/forecast/desk";
 import { canCloseDay, SAMPLE_MIN_SALES } from "@/lib/business-day";
 import { Badge } from "@/components/ui/Badge";
 import BusinessDayControls from "@/components/BusinessDayControls";
+import DaySummary from "@/components/DaySummary";
 import Glass from "@/components/ui/Glass";
 import Button from "@/components/ui/Button";
 import DotIcon from "@/components/ui/DotIcon";
@@ -77,6 +78,12 @@ export default async function Home() {
           <p className="mt-1 text-xs text-ink-2">units · ₹{desk.todaySales.value.toLocaleString("en-IN")}</p>
         </Glass>
       </div>
+
+      {/* The day before the shop date, with what it changed in the reorder list. Loaded after the page appears (Home stays
+          one database call). The key makes it load again when the shop moves to its next day. */}
+      <Glass key={desk.businessDate} blur={false} delay={d(4)} className="p-4">
+        <DaySummary which="previous" heading="Yesterday" withDate />
+      </Glass>
 
       {lowConf > 0 && (
         <Glass blur={false} alert delay={d(4)} role="alert" className="flex items-start gap-3 p-4">
