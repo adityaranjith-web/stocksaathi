@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { getStore } from "@/lib/data";
+import { getStore, isLive } from "@/lib/data";
+import LiveSync from "@/components/LiveSync";
 import { computeShopDesk } from "@/lib/desk-service";
 import { requireOwner } from "@/lib/auth";
 import CsvUpload from "@/components/CsvUpload";
@@ -12,13 +13,15 @@ export const dynamic = "force-dynamic";
 
 export default async function StockPage() {
   await requireOwner();
-  const desk = await computeShopDesk(getStore());
+  const store = getStore();
+  const [shop, desk] = await Promise.all([store.getShop(), computeShopDesk(store)]); // one snapshot for both
   const rows = desk.items.map((it) => ({ it, r: desk.results.get(it.id)! })).sort((a, b) => a.r.decision.coverDays - b.r.decision.coverDays);
   return (
     <div className="space-y-4">
       <div className="rise px-1">
         <Link href="/more" className="inline-flex min-h-[48px] items-center gap-1 text-sm font-semibold"><DotIcon name="back" size={20} />More</Link>
         <h1 className="text-2xl font-bold">Stock</h1>
+        <LiveSync shopId={isLive ? shop.id : null} version={Date.now()} />
       </div>
       <Button href="/deliveries" variant="ghost" icon="deliver" full>Record a delivery</Button>
       <CsvUpload emptyShop={desk.items.length === 0} />

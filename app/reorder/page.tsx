@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { getStore } from "@/lib/data";
+import { getStore, isLive } from "@/lib/data";
+import LiveSync from "@/components/LiveSync";
 import { computeShopDesk } from "@/lib/desk-service";
 import { niceDate } from "@/lib/dates";
 import ReorderList, { type Group } from "@/components/ReorderList";
@@ -35,6 +36,7 @@ export default async function ReorderPage() {
         <h1 className="text-2xl font-bold">Reorder today</h1>
         <p className="text-sm text-ink-2">{SCREEN_HELP.reorder}</p>
         <p className="text-xs text-ink-2">Based on sales up to {niceDate(desk.asOf)}.</p>
+        <LiveSync shopId={isLive ? shop.id : null} version={Date.now()} />
       </div>
       {groups.length ? <ReorderList groups={groups} shopName={shop.name} /> : <Glass blur={false} className="p-4">Nothing to reorder today.</Glass>}
 

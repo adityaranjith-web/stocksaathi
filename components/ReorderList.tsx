@@ -48,6 +48,16 @@ export default function ReorderList({ groups, shopName }: { groups: Group[]; sho
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const timer = usePrepTimer();
+  // The list reloads by itself (LiveSync). A number the owner changed is kept; every other number follows the new
+  // suggestion, and an item that just joined the list starts at its suggestion.
+  const touched = useRef(new Set<string>());
+  useEffect(() => {
+    setQty((s) => {
+      const next = { ...s };
+      for (const l of groups.flatMap((g) => g.lines)) if (!touched.current.has(l.itemId)) next[l.itemId] = l.suggested;
+      return next;
+    });
+  }, [groups]);
 
   async function share(g: Group) {
     // Share again: open WhatsApp with the order that was already saved. Never save a second order for the same list.
@@ -94,7 +104,7 @@ export default function ReorderList({ groups, shopName }: { groups: Group[]; sho
                 </Link>
                 <div className="mt-2 flex items-center justify-between">
                   <span className="text-sm text-ink-2">Quantity to order</span>
-                  <NumberInput id={`q-${l.itemId}`} label={`quantity for ${l.name}`} value={qty[l.itemId] ?? 0} disabled={!!sent[g.distributor.id]} onChange={(n) => setQty((s) => ({ ...s, [l.itemId]: n }))} />
+                  <NumberInput id={`q-${l.itemId}`} label={`quantity for ${l.name}`} value={qty[l.itemId] ?? 0} disabled={!!sent[g.distributor.id]} onChange={(n) => { touched.current.add(l.itemId); setQty((s) => ({ ...s, [l.itemId]: n })); }} />
                 </div>
               </li>
             ))}
