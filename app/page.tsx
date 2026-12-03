@@ -81,7 +81,7 @@ export default async function Home() {
       {lowConf > 0 && (
         <Glass blur={false} alert delay={d(4)} role="alert" className="flex items-start gap-3 p-4">
           <span className="mt-0.5"><DotIcon name="alert" size={24} /></span>
-          <p className="text-sm font-semibold">{lowConf} reorder item(s) have low confidence. Check them before sharing.</p>
+          <p className="text-sm font-semibold">{lowConf === 1 ? "1 item to order says" : `${lowConf} items to order say`} &quot;Check before ordering&quot;. Look at {lowConf === 1 ? "it" : "them"} on Reorder before you share.</p>
         </Glass>
       )}
 

@@ -5,13 +5,13 @@ import Glass from "@/components/ui/Glass";
 import Button from "@/components/ui/Button";
 import NumberInput from "@/components/ui/NumberInput";
 import DotIcon from "@/components/ui/DotIcon";
-import { ConfidenceBadge } from "@/components/ui/Badge";
-import { DotLabel, DotNumber } from "@/components/ui/DotText";
+import { DotLabel } from "@/components/ui/DotText";
 import { clock, formatPrepTime } from "@/lib/prep-time";
+import { orderHeadline, summary, type Sureness } from "@/lib/plain-reorder";
 import { waLink, whatsappDigits } from "@/lib/whatsapp";
 import { orderText, shareAction, type SentOrder } from "@/lib/share-order";
 
-export type Line = { itemId: string; name: string; pack: string; stock: number; suggested: number; confidence: "High" | "Medium" | "Low"; perDay: number };
+export type Line = { itemId: string; name: string; pack: string; price: number; suggested: number; reason: string; sure: Sureness; sureWhy: string };
 export type Group = { distributor: { id: string; name: string; salesman: string; whatsapp: string }; lines: Line[] };
 
 /**
@@ -41,7 +41,25 @@ function usePrepTimer() {
   };
 }
 
-export default function ReorderList({ groups, shopName }: { groups: Group[]; shopName: string }) {
+/** How sure we are, in plain words (dots too, so it never depends on colour). Tap it for a one-line why. */
+function SureBadge({ sure, why }: { sure: Sureness; why: string }) {
+  const lit = sure === "Sure" ? 3 : sure === "Fairly sure" ? 2 : 1;
+  return (
+    <details className="group" data-sureness={sure}>
+      <summary className={`badge cursor-pointer list-none ${lit === 1 ? "badge-alert" : ""}`}>
+        <svg viewBox="0 0 18 6" width={22} height={8} fill="currentColor" aria-hidden="true">
+          {[0, 1, 2].map((i) => <circle key={i} cx={3 + i * 6} cy={3} r={2.4} opacity={i < lit ? 1 : 0.28} />)}
+        </svg>
+        {sure}
+      </summary>
+      <p className="mt-1.5 text-xs text-ink-2">{why}</p>
+    </details>
+  );
+}
+
+export default function ReorderList({ groups, shopName, skip, showAiLink, children }: {
+  groups: Group[]; shopName: string; skip: { lockedUp: number }[]; showAiLink: boolean; children?: React.ReactNode;
+}) {
   const [qty, setQty] = useState<Record<string, number>>(() => Object.fromEntries(groups.flatMap((g) => g.lines.map((l) => [l.itemId, l.suggested]))));
   const [sent, setSent] = useState<Record<string, SentOrder>>({}); // one saved order per distributor; "share again" reuses it
   const [took, setTook] = useState<Record<string, string>>({});
@@ -70,14 +88,16 @@ export default function ReorderList({ groups, shopName }: { groups: Group[]; sho
     window.open(waLink(g.distributor.whatsapp, text), "_blank");
   }
 
+  // The summary follows any quantity the owner changes. The money is at the shop's own prices.
+  const lines = groups.flatMap((g) => g.lines);
+  const sum = summary(lines.filter((l) => (qty[l.itemId] ?? 0) > 0).map((l) => ({ qty: qty[l.itemId] ?? 0, price: l.price })), skip);
+
   return (
     <div className="space-y-4">
-      <Glass blur={false} className="flex items-center justify-between gap-3 p-4">
-        <div>
-          <DotLabel>Order timer</DotLabel>
-          <p className="mt-1 text-xs text-ink-2">Target: under 5 minutes to prepare an order</p>
-        </div>
-        <span role="timer" aria-label="Time spent on this order list"><DotNumber size={40}>{clock(timer.seconds)}</DotNumber></span>
+      <Glass blur={false} className="p-4" aria-live="polite">
+        <p className="text-xl font-bold leading-snug">{sum.orderLine}</p>
+        {sum.skipLine && <a href="#dont" className="mt-1 block text-base font-semibold">{sum.skipLine}</a>}
+        <p className="mt-2 text-xs text-ink-2">Money at your selling prices.{showAiLink && <> <a href="#ai" className="font-semibold underline">See the AI check</a></>}</p>
       </Glass>
       {error && <Glass blur={false} alert role="alert" className="flex items-center gap-3 p-4 text-sm font-semibold"><DotIcon name="alert" size={22} />{error}</Glass>}
       {groups.map((g, gi) => (
@@ -87,13 +107,15 @@ export default function ReorderList({ groups, shopName }: { groups: Group[]; sho
           <ul className="divide-y divide-line">
             {g.lines.map((l) => (
               <li key={l.itemId} className="py-3">
-                <Link href={`/item/${l.itemId}`} className="block min-h-[44px]">
-                  <p className="font-semibold leading-tight">{l.name}</p>
-                  <p className="text-xs text-ink-2">{l.stock} in stock · sells {l.perDay.toFixed(1)}/day</p>
-                  <span className="mt-1.5 inline-flex items-center gap-2"><ConfidenceBadge level={l.confidence} /><span className="text-xs font-semibold underline">Why?</span></span>
-                </Link>
+                <p className="text-sm font-semibold text-ink-2">{l.name} · {l.pack}</p>
+                <p className="text-2xl font-bold leading-tight">{(qty[l.itemId] ?? 0) > 0 ? orderHeadline(qty[l.itemId] ?? 0) : "Don't order"}</p>
+                <p className="mt-1 text-sm">{l.reason}</p>
+                <div className="mt-2 flex flex-wrap items-start gap-x-3 gap-y-1">
+                  <SureBadge sure={l.sure} why={l.sureWhy} />
+                  <Link href={`/item/${l.itemId}`} className="inline-flex min-h-[32px] items-center text-xs font-semibold underline">See how we worked this out</Link>
+                </div>
                 <div className="mt-2 flex items-center justify-between">
-                  <span className="text-sm text-ink-2">Quantity to order</span>
+                  <span className="text-sm text-ink-2">Change amount</span>
                   <NumberInput id={`q-${l.itemId}`} label={`quantity for ${l.name}`} value={qty[l.itemId] ?? 0} disabled={!!sent[g.distributor.id]} onChange={(n) => setQty((s) => ({ ...s, [l.itemId]: n }))} />
                 </div>
               </li>
@@ -111,6 +133,10 @@ export default function ReorderList({ groups, shopName }: { groups: Group[]; sho
           </div>
         </Glass>
       ))}
+      {children}
+      <p className="px-1 text-center text-xs text-ink-2">
+        Time on this list: <span role="timer" aria-label="Time spent on this order list" className="font-semibold tabular-nums">{clock(timer.seconds)}</span> · aim for under 5 minutes
+      </p>
     </div>
   );
 }
