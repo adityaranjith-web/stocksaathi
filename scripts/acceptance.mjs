@@ -88,7 +88,7 @@ async function reorderPage() {
   const lines = {};
   for (const tag of top.matchAll(/<input[^>]*id="q-([A-Za-z0-9]+)"[^>]*>/g)) lines[tag[1]] = +(tag[0].match(/value="(\d+)"/)?.[1] ?? NaN);
   const dont = cut > 0 ? [...new Set([...html.slice(cut).matchAll(/href="\/item\/([A-Za-z0-9]+)"/g)].map((m) => m[1]))] : [];
-  const confidenceBadges = (plain(top).match(/(High|Medium|Low) confidence/g) ?? []).length;
+  const confidenceBadges = (top.match(/data-sureness="/g) ?? []).length; // "Sure", "Fairly sure" or "Check before ordering" on each row
   return { lines, dont, confidenceBadges };
 }
 
