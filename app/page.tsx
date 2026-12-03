@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { getStore } from "@/lib/data";
+import { getStore, isLive } from "@/lib/data";
 import { computeShopDesk } from "@/lib/desk-service";
 import { niceDate, niceDay } from "@/lib/dates";
 import { addDays } from "@/lib/forecast/desk";
 import { canCloseDay, SAMPLE_MIN_SALES } from "@/lib/business-day";
 import { Badge } from "@/components/ui/Badge";
 import BusinessDayControls from "@/components/BusinessDayControls";
+import LiveSync from "@/components/LiveSync";
 import Glass from "@/components/ui/Glass";
 import Button from "@/components/ui/Button";
 import DotIcon from "@/components/ui/DotIcon";
@@ -43,6 +44,8 @@ export default async function Home() {
         <p className="text-sm text-ink-2">{SCREEN_HELP.home}</p>
         <p className="text-xs text-ink-2">{shop.locality} · forecast uses sales up to {niceDate(desk.asOf)}</p>
       </div>
+      {/* Updates by itself when anyone in the shop records a sale or a delivery (Realtime, or every 30 s). */}
+      <LiveSync shopId={isLive ? shop.id : null} version={Date.now()} />
 
       {showClose && (
         <BusinessDayControls

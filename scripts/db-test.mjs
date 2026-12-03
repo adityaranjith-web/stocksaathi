@@ -789,6 +789,28 @@ async function main() {
     return "Three claims succeed, the fourth and fifth do not; the count cannot be changed through the API; a second shop sees none of it and has its own limit.";
   });
 
+  await test("D30", "Realtime (0013): only sales, deliveries and items are published; each has row-level security, so a new sale reaches its own shop's owner and never another shop", async () => {
+    await as.admin();
+    const pub = (await q("select tablename from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' order by 1")).map((r) => r.tablename);
+    assert(JSON.stringify(pub) === JSON.stringify(["deliveries", "items", "sales"]), "published tables: " + JSON.stringify(pub));
+    const rls = await q("select relname, relrowsecurity from pg_class where relname = any($1) and relnamespace = 'public'::regnamespace", [pub]);
+    assert(rls.length === 3 && rls.every((r) => r.relrowsecurity), "row-level security must be on for every published table: " + JSON.stringify(rls));
+    // Realtime sends a change to a person only if they may SELECT that row. Play both people against one new sale.
+    await as.user(people.alice);
+    const [it] = await q("select id from items where shop_id = $1 limit 1", [demoShop]);
+    const [sale] = await q("insert into sales (shop_id, item_id, sale_date, quantity, entry_method, logged_by) values ($1, $2, current_date, 3, 'Quick tap', $3) returning id", [demoShop, it.id, people.alice.id]);
+    assert((await q("select count(*)::int n from sales where id = $1", [sale.id]))[0].n === 1, "the owner of the shop cannot see her own new sale");
+    assert((await q("select count(*)::int n from items where id = $1", [it.id]))[0].n === 1, "the owner cannot see the item whose stock changed");
+    await as.user(people.bala);
+    assert((await q("select count(*)::int n from sales where id = $1", [sale.id]))[0].n === 0, "ANOTHER SHOP can see the new sale, so Realtime would send it there");
+    assert((await q("select count(*)::int n from items where id = $1", [it.id]))[0].n === 0, "another shop can see the item whose stock changed");
+    await as.anon();
+    assert((await q("select count(*)::int n from sales where id = $1", [sale.id]))[0].n === 0, "a signed-out visitor can see the sale");
+    await as.admin();
+    await c.query("delete from sales where id = $1", [sale.id]);
+    return "Published: deliveries, items, sales (nothing else), all with row-level security. A new sale of 3 is visible to its shop's owner and to nobody in another shop or signed out, so Realtime sends it only there.";
+  });
+
   await test("D16", "Delete my account: owner only, must type the shop name, removes the whole shop, helpers and sign-ins, and nothing of any other shop", async () => {
     // give Bala's shop everything: a helper (claimed), an unclaimed invite, orders, deliveries, sales, AI forecasts
     await as.user(people.bala);
