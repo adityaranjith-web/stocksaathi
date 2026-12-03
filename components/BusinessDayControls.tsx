@@ -6,6 +6,7 @@ import Button from "@/components/ui/Button";
 import { FormMessage } from "@/components/ui/Field";
 import { DotLabel } from "@/components/ui/DotText";
 import { sendJson } from "@/lib/api-client";
+import DaySummary from "@/components/DaySummary";
 
 // For the owner on the product team: "Close the day" and "Back to real date" (see lib/business-day.ts).
 // Each one asks once more before it does anything.
@@ -73,6 +74,7 @@ export default function BusinessDayControls({ today, next, simulated, sampleShop
       )}
       {step === "close" && (
         <>
+          <div className="rounded-[var(--r-md)] border border-line p-3"><DaySummary which="today" heading="Today so far" /></div>
           <p className="text-sm font-semibold">Close {today} and move to {next}?</p>
           <p className="text-sm text-ink-2">Today&apos;s sales and deliveries are final. The reorder list updates at once.</p>
           {sampleShop && count < minSales && (
