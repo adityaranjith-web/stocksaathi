@@ -17,7 +17,7 @@ describe("what a signed-out visitor may open (live mode)", () => {
     for (const p of ["/privacy-notes", "/privacy/x", "/terms-of-trade", "/terms/x", "/privacy.json", "/Privacy"]) expect(isOpenPath(p), p).toBe(false);
   });
   it("the pages that were already open still are", () => {
-    for (const p of ["/login", "/login?error=signin", "/auth/callback", "/api/cron/nightly", "/api/health", "/api/demo-login"]) expect(isOpenPath(p.split("?")[0]), p).toBe(true);
+    for (const p of ["/login", "/login?error=signin", "/auth/callback", "/api/cron/nightly", "/api/health", "/api/login", "/api/login/forgot"]) expect(isOpenPath(p.split("?")[0]), p).toBe(true);
   });
   it("every owner screen, helper screen and write route is still closed to a signed-out visitor", () => {
     const closed = ["/", "/sell", "/reorder", "/deliveries", "/more", "/stock", "/scorecard", "/ai", "/onboarding", "/item/abc", "/setup/items", "/setup/helpers",

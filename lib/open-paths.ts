@@ -7,7 +7,7 @@ const OPEN_PREFIXES = [
   "/auth", // the Google sign-in comes back here
   "/api/cron/", // Vercel's scheduler has no Google sign-in. The route checks CRON_SECRET itself.
   "/api/health", // the set-up self-check; it returns no data and no keys
-  "/api/demo-login", // the "Demo login" form's route: for people who are not signed in yet (two emails only)
+  "/api/login", // "Sign in with email" and "Forgot password": for people who are not signed in yet
 ];
 
 /**

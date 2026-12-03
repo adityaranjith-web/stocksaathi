@@ -86,17 +86,26 @@ The owner can delete everything at **More → Your account → Delete my account
 
 Supabase's advisor lists 7 **SECURITY DEFINER functions that signed-in users can run** (`my_shop`, `i_am_owner`, `i_am_team`, `my_item`, `claim_invite`, `create_shop`, `delete_my_account`). This is on purpose: row-level security rules need the first four, and the other three are the sign-up, invite and delete steps. Each one checks `auth.uid()` and the caller's role inside, and none is runnable without signing in (checked on the real project). No warnings about anonymous access.
 
-## 8. Demo login for reviewers (two accounts, email and password)
+## 8. Sign in with email, and the two demo accounts for reviewers
 
-Reviewers (faculty) should not need a personal Google account. The sign-in page can show a **Demo login** form next to the Google button. It accepts **exactly two accounts**: one **owner** and one **helper** of "Sri Balaji Stores". **No password is in the code, in GitHub or in a setting.** Supabase keeps and checks the passwords. Any other email is refused by the app before Supabase is even asked.
+The sign-in page has **Continue with Google** and, under it, **Sign in with email** (email + password) with **Forgot password?**. It never shows any account email and never says "demo". Anyone with a password in Supabase Auth can use it: a Google user who set one in **More → Your account → Sign in with email**, and the two demo accounts (one **owner**, one **helper** of "Sri Balaji Stores") for reviewers who should not need a personal Google account. **No password is in the code, in GitHub or in a setting.** Supabase keeps and checks the passwords (`app/api/login/route.ts`, `lib/email-auth.ts`).
+
+### Supabase settings for email sign-in and Forgot password (once)
+
+1. Supabase → **Authentication → Sign In / Providers → Email**: switched on. (Sign-ups can stay off: nobody signs up with email in the app; a person sets a password only after signing in with Google.)
+2. Supabase → **Authentication → URL Configuration → Redirect URLs**: add `https://stocksaathi-noobat397s-projects.vercel.app/**` and, for preview links, `https://stocksaathi-*-noobat397s-projects.vercel.app/**`. The Forgot password email opens `/auth/callback?next=/reset-password` on the same address the person asked from; without this Supabase sends the link to the Site URL instead.
+3. Optional: Supabase → **Authentication → Emails → Reset password**: change the words of the email. Supabase’s own email service sends only a few emails an hour; for real use set up your own SMTP there.
+4. If Supabase answers "sign in again" when someone sets a password, the **Secure password change** setting is on and their sign-in is old: they sign out, sign in again, and set it.
+
+The two demo accounts are ordinary email accounts with two extra rules: after sign-in they must belong to the demo shop with the right role (or they are signed out again), and **their password cannot be changed in the app**, so one reviewer cannot lock the others out.
 
 ### Create the two accounts (about 5 minutes)
 
 1. Supabase → **Authentication → Users → Add user → Create new user**. Make two users, each with an email and a **password you choose** (12 or more characters; the link is public, so make them strong). **Tick "Auto Confirm User"** so no email is sent. The emails can be any addresses you like, for example `demo.owner@stocksaathi.test` and `demo.helper@stocksaathi.test`. (If Supabase refuses an address, use two inboxes you own, for example `yourname+owner@gmail.com` and `yourname+helper@gmail.com`.)
 2. Run migration `0007_demo_accounts.sql` if you have not (section 3). It makes the demo owner unable to delete the shop and stops anyone removing the demo helper.
 3. Supabase → SQL editor → paste `supabase/link_demo_accounts.sql`, change the two emails on the lines marked `CHANGE THIS` to the two emails from step 1, and run it. It joins the owner and the helper to "Sri Balaji Stores". It is safe to run twice. **Do not commit this file with your real emails in it.**
-4. Vercel → Settings → Environment Variables: add `DEMO_OWNER_EMAIL` and `DEMO_HELPER_EMAIL` (the same two emails, **not** the passwords), tick Production and Preview, then **redeploy**. Without both variables the Demo login form is hidden.
-5. Open `/login`. Under the Google button you see **Demo login**. Sign in as the owner: you see Home with the reorder list. Sign out (More → Your account) and sign in as the helper: you see only the Sell screen, with no prices.
+4. Vercel → Settings → Environment Variables: add `DEMO_OWNER_EMAIL` and `DEMO_HELPER_EMAIL` (the same two emails, **not** the passwords), tick Production and Preview, then **redeploy**. They switch on the two extra rules above; they are never shown.
+5. Open `/login`. Under **Continue with Google**, use **Sign in with email**. Sign in as the owner: you see Home with the reorder list. Sign out (More → Your account) and sign in as the helper: you see only the Sell screen, with no prices.
 6. Check `/api/health`: `DEMO_LOGIN` should be `true`.
 
 Give the faculty the two emails and passwords **in the submission document, not in GitHub**.
@@ -109,12 +118,12 @@ Give the faculty the two emails and passwords **in the submission document, not 
 | Can change | Items, stock, orders, deliveries (as a normal owner), the shop date (Close the day) and the festival calendar | Record sales only |
 | Cannot | **Delete the shop**, and **Back to real date removes every sale dated after the real date** (real and sample), never one dated the real date or earlier; it cannot remove the demo helper
 
-If a demo account is not linked to the shop yet, or has the wrong role, the Demo login signs the person out again and says so in plain words, so a reviewer can never end up creating a shop by accident.
+If a demo account is not linked to the shop yet, or has the wrong role, email sign-in signs the person out again and says so in plain words, so a reviewer can never end up creating a shop by accident.
 
 ### Keeping it safe
 
-- Choose strong passwords. Supabase limits repeated tries from one address. Only two emails can be tried at all.
-- After the review: Supabase → Authentication → Users → delete the two demo users (their rows in the shop are removed with them), or remove `DEMO_OWNER_EMAIL` and `DEMO_HELPER_EMAIL` in Vercel and redeploy to hide the form.
+- Choose strong passwords. Supabase limits repeated tries from one address. A wrong email and a wrong password get the same answer.
+- After the review: Supabase → Authentication → Users → delete the two demo users (their rows in the shop are removed with them), or change their passwords in Supabase.
 - Reviewers share one demo shop. If someone changes stock or items, reset with `supabase/seed.sql` on a fresh project, or simply accept the change.
 
 ## 9. Make the Vercel production link public (no Vercel login)

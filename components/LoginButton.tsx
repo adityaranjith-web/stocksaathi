@@ -13,7 +13,7 @@ export default function LoginButton() {
   }
   return (
     <div className="space-y-3">
-      <Button full icon="next" onClick={signIn}>Sign in with Google</Button>
+      <Button full icon="next" onClick={signIn}>Continue with Google</Button>
       {problem && <p role="alert" className="glass-alert rounded-[16px] border p-3 text-sm font-semibold">{problem}</p>}
     </div>
   );
