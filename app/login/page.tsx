@@ -1,7 +1,6 @@
 import Link from "next/link";
 import LoginButton from "@/components/LoginButton";
-import DemoLoginForm from "@/components/DemoLoginForm";
-import { demoAccounts } from "@/lib/demo-login";
+import EmailLoginForm from "@/components/EmailLoginForm";
 import Glass from "@/components/ui/Glass";
 import Button from "@/components/ui/Button";
 import DotIcon from "@/components/ui/DotIcon";
@@ -19,12 +18,13 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <Glass dots delay={0} className="space-y-4 p-6 text-center">
         <div className="mx-auto grid w-fit place-items-center"><DotIcon name="stock" size={56} /></div>
         <h1 className="text-2xl font-bold leading-tight">Welcome to StockSaathi</h1>
-        <p className="text-ink-2">Your daily reorder list. Sign in with the Google account on your shop phone.</p>
+        <p className="text-ink-2">Your daily reorder list. Sign in with the Google account on your shop phone, or with your email and password.</p>
         {error && <p role="alert" className="glass-alert rounded-[16px] border p-3 text-sm font-semibold">{PROBLEMS[error] ?? PROBLEMS.signin}</p>}
         {isLive ? (
           <>
             <LoginButton />
-            {demoAccounts() && <DemoLoginForm />}
+            <div className="flex items-center gap-3 text-xs font-semibold text-ink-2" aria-hidden="true"><span className="h-px flex-1 bg-line" />or<span className="h-px flex-1 bg-line" /></div>
+            <EmailLoginForm />
           </>
         ) : (
           <>
