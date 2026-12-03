@@ -33,6 +33,11 @@ describe("the Close the day card looks the count up again", () => {
     expect(src).toContain('"pageshow"');
     expect(src).toMatch(/setStep\("close"\);[^}]*refreshCount\(\)/);
   });
+  it("Back to real date says real sales after the real date are removed too (migration 0010), not that real sales are kept", () => {
+    expect(src).toContain("All sales for days after the real date are removed, real and sample");
+    expect(src).toContain("Real sales up to the real date are kept.");
+    expect(src).not.toContain("Real sales are kept.");
+  });
   it("shows the number it looked up, not the one it was given", () => {
     expect(src).toMatch(/Only \{count\} sale/);
     expect(src).not.toMatch(/Only \{salesToday\} sale/);
